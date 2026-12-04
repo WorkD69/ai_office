@@ -9,6 +9,7 @@ import {
 import type { Agent } from '@ai-office/protocol';
 import { loadSceneArt, type SceneArt } from './art';
 import { chooseGrid, hitTest, type Grid, type OfficeLayout } from './layout';
+import { frameDue, shouldAnimate } from './loop';
 import { OfficeRenderer, type SceneLabels } from './renderer';
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   ariaLabel: string;
   /** `fit` shows the whole office; `scroll` (phones) fills the width and scrolls down. */
   mode: 'fit' | 'scroll';
+  /** The office is hidden (another phone tab is open): stop drawing until it is shown again. */
+  paused?: boolean;
   statusLabel: (agent: Agent) => string;
   /** Shown instead of the scene when the device cannot give us a 2D canvas. */
   unavailableText: string;
@@ -27,8 +30,6 @@ interface Props {
   artFailedText: string;
   retryText: string;
 }
-
-const FRAME_MS = 1000 / 30;
 
 interface Size {
   width: number;
@@ -43,6 +44,7 @@ export function OfficeCanvas({
   labels,
   ariaLabel,
   mode,
+  paused = false,
   statusLabel,
   unavailableText,
   loadingText,
@@ -143,14 +145,14 @@ export function OfficeCanvas({
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop);
-      if (t - last < FRAME_MS) return;
+      if (!frameDue(t, last)) return;
       last = t;
       const f = frameRef.current;
       rendererRef.current?.draw(f, f.labels, t, motion.matches);
     };
     const start = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden) raf = requestAnimationFrame(loop);
+      if (shouldAnimate({ pageHidden: document.hidden, paused })) raf = requestAnimationFrame(loop);
     };
     start();
     document.addEventListener('visibilitychange', start);
@@ -158,7 +160,7 @@ export function OfficeCanvas({
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', start);
     };
-  }, []);
+  }, [paused]);
 
   // Keep the selected desk visible when the office is taller than the area. Runs once the
   // canvas has its buffer and CSS size, so `?select=` on a fresh load lands on the desk.

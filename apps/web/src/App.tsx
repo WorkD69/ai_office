@@ -168,6 +168,7 @@ export function App() {
             labels={labels}
             ariaLabel={t('scene.label', { count: agents.length })}
             mode={narrow ? 'scroll' : 'fit'}
+            paused={narrow && tab !== 'office'}
             statusLabel={(a) => t(`status.${a.status}`)}
             unavailableText={t('scene.unavailable')}
             loadingText={t('scene.artLoading')}

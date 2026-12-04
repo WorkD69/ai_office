@@ -73,6 +73,13 @@ button {
   height: 100dvh;
   display: flex;
   flex-direction: column;
+  /* Both layouts keep clear of the notch and of Telegram's buttons in full screen (a phone in
+     landscape is wider than 899 px and gets the wide layout). The phone tabs pad the bottom. */
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+}
+
+.app--wide {
+  padding-bottom: var(--safe-bottom);
 }
 
 .layout {
@@ -86,10 +93,6 @@ button {
 }
 
 /* Phone: banners, 44 px header, the office (or a tab page) in between, 56 px tabs. */
-.app--narrow {
-  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
-}
-
 .phone {
   position: relative;
   flex: 1;
@@ -100,6 +103,13 @@ button {
 .phone__page {
   position: absolute;
   inset: 0;
+}
+
+.phone__page,
+.panel__scroll,
+.drawer {
+  /* Unit names, job names and Hermes text may be one long token: wrap it, never clip. */
+  overflow-wrap: anywhere;
 }
 
 .phone__page {
@@ -390,7 +400,11 @@ button {
 }
 
 .phead__agents {
-  flex: none;
+  /* Gives way first (large text): «ждут тебя» and the quota must stay visible. */
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-left: auto;
   color: var(--muted);
   font-size: 13px;
