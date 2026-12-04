@@ -123,6 +123,8 @@ export const ru: Record<MessageKey, string> = {
   'cron.never': 'не запускалась',
   'quota.title': 'Квота модели',
   'quota.none': 'Нет данных о квоте',
+  'quota.left': 'осталось {left}%',
+  'quota.leftLabel': 'Осталось квоты, {window}',
   'quota.resets': 'сброс {time}',
   'quota.updated': 'обновлено {time}',
   'host.title': 'Сервер',

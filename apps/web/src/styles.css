@@ -1061,6 +1061,14 @@ span.feed__text {
   }
 }
 
+.quota__left--warn {
+  color: var(--warn);
+}
+
+.quota__left--bad {
+  color: var(--bad);
+}
+
 .quota__updated {
   margin: 8px 0 0;
 }

@@ -29,8 +29,17 @@ export function RelativeTime({ iso, now }: { iso: string | null; now: number }) 
   );
 }
 
-export function Meter({ percent, label }: { percent: number; label: string }) {
-  const level = percent < 60 ? 'ok' : percent < 85 ? 'warn' : 'bad';
+/** `level` overrides the usage-based colour (quota meters show what is left). */
+export function Meter({
+  percent,
+  label,
+  level: forced,
+}: {
+  percent: number;
+  label: string;
+  level?: 'ok' | 'warn' | 'bad';
+}) {
+  const level = forced ?? (percent < 60 ? 'ok' : percent < 85 ? 'warn' : 'bad');
   return (
     <div
       className={`meter meter--${level}`}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Quota } from '@ai-office/protocol';
 import { createTranslator, plural } from '../src/i18n';
-import { tightestQuota } from '../src/lib/quota';
+import { quotaLeft, quotaLevel, tightestQuota } from '../src/lib/quota';
 import { canGoFullscreen, type TelegramWebApp } from '../src/telegram';
 
 const AT = '2026-12-01T10:00:00.000Z';
@@ -25,6 +25,24 @@ describe('tightestQuota (header)', () => {
     expect(tightestQuota([quota('Codex', ['5h', 0.4])])?.leftPercent).toBe(100);
     expect(tightestQuota([])).toBeNull();
     expect(tightestQuota([quota('Codex')])).toBeNull();
+  });
+});
+
+describe('quota left', () => {
+  it('turns usage into whole percent left, clamped', () => {
+    expect(quotaLeft(52)).toBe(48);
+    expect(quotaLeft(81.6)).toBe(18);
+    expect(quotaLeft(120)).toBe(0);
+    expect(quotaLeft(-3)).toBe(100);
+  });
+
+  it('colours by what is left: little left is warn, almost nothing is bad', () => {
+    expect(quotaLevel(100)).toBe('ok');
+    expect(quotaLevel(41)).toBe('ok');
+    expect(quotaLevel(40)).toBe('warn');
+    expect(quotaLevel(16)).toBe('warn');
+    expect(quotaLevel(15)).toBe('bad');
+    expect(quotaLevel(0)).toBe('bad');
   });
 });
 

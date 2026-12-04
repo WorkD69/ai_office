@@ -122,6 +122,8 @@ export const en = {
   'cron.never': 'never ran',
   'quota.title': 'Model quota',
   'quota.none': 'No quota data',
+  'quota.left': '{left}% left',
+  'quota.leftLabel': 'Quota left, {window}',
   'quota.resets': 'resets {time}',
   'quota.updated': 'updated {time}',
   'host.title': 'Server',

@@ -1,7 +1,7 @@
 import type { Quota } from '@ai-office/protocol';
 import type { Connection } from '../data/live';
 import { plural, useI18n } from '../i18n';
-import { tightestQuota } from '../lib/quota';
+import { quotaLevel, tightestQuota } from '../lib/quota';
 
 interface Props {
   connection: Connection;
@@ -17,13 +17,6 @@ export function PhoneHeader({ connection, total, needsYou, quotas, onOpenSummary
   const tr = useI18n();
   const { t } = tr;
   const quota = tightestQuota(quotas);
-  const quotaLevel = !quota
-    ? ''
-    : quota.leftPercent <= 15
-      ? 'bad'
-      : quota.leftPercent <= 40
-        ? 'warn'
-        : 'ok';
   return (
     <header className="phead">
       <h1 className="phead__title">{t('appTitle')}</h1>
@@ -45,7 +38,7 @@ export function PhoneHeader({ connection, total, needsYou, quotas, onOpenSummary
       {quota && (
         <button
           type="button"
-          className={`phead__btn phead__quota phead__quota--${quotaLevel}`}
+          className={`phead__btn phead__quota phead__quota--${quotaLevel(quota.leftPercent)}`}
           aria-label={t('header.quotaLabel', {
             left: quota.leftPercent,
             provider: quota.provider,
