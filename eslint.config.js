@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/.wrangler/**',
       '**/coverage/**',
       'apps/collector/**',
+      'tmp/**',
     ],
   },
   js.configs.recommended,
