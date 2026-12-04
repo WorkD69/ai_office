@@ -3,6 +3,7 @@ import {
   backingFor,
   chooseGrid,
   desksPerRow,
+  firstRowHeight,
   MAX_CANVAS_AREA,
   MAX_CANVAS_SIDE,
   FLOOR_PAD_TOP,
@@ -339,6 +340,35 @@ describe('phone layout (scroll mode)', () => {
     const many = chooseGrid(CROWD, PHONE, 'scroll');
     expect(many.layout.width).toBe(few.layout.width);
     expect(many.layout.height).toBeGreaterThan(PHONE.height / many.cssPerArt);
+  });
+
+  it('landscape: the scale is capped so the first row of rooms fits the height', () => {
+    // 844x390 phone on its side: office area under the demo banner, header and tabs.
+    const viewport = { width: 844, height: 261, dpr: 3 };
+    const { layout, scale, cssPerArt } = chooseGrid(DEMO, viewport, 'scroll');
+    expect(layout.cols).toBe(2);
+    const firstRow = firstRowHeight(layout);
+    expect(firstRow * scale).toBeLessThanOrEqual(viewport.height);
+    expect(firstRow * cssPerArt).toBeLessThanOrEqual(viewport.height);
+    expect(layout.width * scale).toBeLessThanOrEqual(viewport.width);
+    // The largest such scale: one more breaks the width or the first row.
+    expect(
+      layout.width * (scale + 1) > viewport.width || firstRow * (scale + 1) > viewport.height,
+    ).toBe(true);
+    expect(scale).toBe(2); // width alone would allow 4x
+  });
+
+  it('portrait keeps the width scale (390x844 stays 2x), even with a crowded first room', () => {
+    const area = { width: 390, height: 715, dpr: 3 };
+    const crowdedHq = Array.from({ length: 9 }, (_, i) => ({ id: `h${i}`, room: 'hq' }));
+    for (const roster of [DEMO, CROWD, crowdedHq])
+      expect(chooseGrid(roster, area, 'scroll').scale).toBe(2);
+  });
+
+  it('never below 1x, even when the first row does not fit the area', () => {
+    const crowd = Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, room: 'server' }));
+    const { scale } = chooseGrid(crowd, { width: 844, height: 120, dpr: 2 }, 'scroll');
+    expect(scale).toBe(1);
   });
 
   it('a screen narrower than 2 columns at 1x falls back to 1 column instead of overflowing', () => {
