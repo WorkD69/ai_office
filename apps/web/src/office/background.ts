@@ -1,6 +1,6 @@
 /**
  * Everything that never moves, rendered once into an offscreen canvas at 1 art pixel per
- * pixel: floors, walls, wall and floor decor, desks and chairs. Sprites are drawn in order of
+ * pixel: floors, walls, wall and floor decor, desks and chairs (not bots' racks). Sprites are drawn in order of
  * their bottom edge, so lower things overlap higher ones (top-down 3/4 view).
  */
 import type { SceneArt } from './art';
@@ -89,6 +89,8 @@ export function renderBackground(layout: OfficeLayout, art: SceneArt): HTMLCanva
       });
     }
     for (const desk of room.desks) {
+      // A bot's rack is drawn live (its lights change), see dynamic.ts.
+      if (desk.slot === 'rack') continue;
       const deskY = desk.y;
       sprite(art.desk, desk.x + TILE, deskY, deskY + FURNITURE.DESK_FRONT.h * TILE);
       sprite(art.chair, desk.x + 2 * TILE, deskY + 2 * TILE, deskY + 3 * TILE);

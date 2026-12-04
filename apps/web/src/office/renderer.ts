@@ -1,14 +1,14 @@
 import type { AgentStatus } from '@ai-office/protocol';
 import type { SceneArt } from './art';
 import { renderBackground } from './background';
-import { animationKey } from './agentView';
+import { animationKey, type ServiceState } from './agentView';
 import { assignLooks } from './characters';
 import {
   drawActivityBubble,
   drawBadge,
   drawDesk,
-  drawPlate,
-  drawRoomSign,
+  drawRack,
+  drawRackBadge,
   drawSelection,
   INK,
   type SceneAgent,
@@ -18,6 +18,8 @@ import type { OfficeLayout } from './layout';
 export interface SceneLabels {
   room: (roomId: string) => string;
   status: (status: AgentStatus) => string;
+  /** "up" / "down" of a plain bot in the Services room. */
+  service: (state: ServiceState) => string;
 }
 
 export interface SceneFrame {
@@ -33,7 +35,7 @@ export class OfficeRenderer {
   private art: SceneArt | null = null;
   private looks = new Map<string, number>();
   private scale = 1;
-  /** One CSS pixel in art pixels. */
+  /** One CSS pixel in art pixels (texts in the canvas are sized in CSS pixels). */
   private u = 1;
   private readonly ctx: CanvasRenderingContext2D;
   /** What the canvas shows now; a frame with the same inputs is skipped. */
@@ -98,11 +100,15 @@ export class OfficeRenderer {
       }),
     );
 
-    for (const { desk, agent, look } of seated) drawDesk(ctx, desk, agent, look, art, t, still);
-    for (const { desk, agent } of seated) drawPlate(ctx, desk, agent, t, still, this.u);
-    // Badges go on top of every desk so a neighbour never hides them.
-    for (const { desk, agent, look } of seated) drawBadge(ctx, desk, agent, look, art, t, still);
-    for (const room of layout.rooms) drawRoomSign(ctx, room, labels.room(room.id), this.u);
+    for (const { desk, agent, look } of seated) {
+      if (desk.slot === 'rack') drawRack(ctx, desk, agent, art, t, still);
+      else drawDesk(ctx, desk, agent, look, art, t, still);
+    }
+    // Badges go on top of every desk so a neighbour never hides them. Signs are DOM.
+    for (const { desk, agent, look } of seated) {
+      if (desk.slot === 'rack') drawRackBadge(ctx, desk, agent, art);
+      else drawBadge(ctx, desk, agent, look, art, t, still);
+    }
 
     if (frame.hoverId && frame.hoverId !== frame.selectedId) {
       const desk = layout.seats.get(frame.hoverId);

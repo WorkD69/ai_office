@@ -6,6 +6,8 @@ import { roomLabel, useI18n, type MessageKey } from './i18n';
 import { freshness } from './lib/freshness';
 import { agentDetail } from './lib/messages';
 import { formatAge } from './lib/time';
+import { serviceView } from './office/agentView';
+import { isService } from './office/layout';
 import { OfficeCanvas } from './office/OfficeCanvas';
 import type { SceneLabels } from './office/renderer';
 import { getTelegram, haptic } from './telegram';
@@ -85,6 +87,7 @@ export function App() {
     () => ({
       room: (id) => roomLabel(tr, id),
       status: (s) => tr.t(`status.${s}`),
+      service: (state) => tr.t(`service.${state}`),
     }),
     [tr],
   );
@@ -169,7 +172,11 @@ export function App() {
             ariaLabel={t('scene.label', { count: agents.length })}
             mode={narrow ? 'scroll' : 'fit'}
             paused={narrow && tab !== 'office'}
-            statusLabel={(a) => t(`status.${a.status}`)}
+            statusLabel={(a) =>
+              isService(a)
+                ? t(`service.${serviceView(a.status, 0, true).state}`)
+                : t(`status.${a.status}`)
+            }
             unavailableText={t('scene.unavailable')}
             loadingText={t('scene.artLoading')}
             artFailedText={t('scene.artFailed')}

@@ -276,7 +276,8 @@ describe('animationKey: when the canvas needs a redraw', () => {
     expect(key(['working'], 0)).toBe(key(['working'], 399));
     expect(key(['working'], 0)).not.toBe(key(['working'], 400));
     expect(key(['waiting_external', 'error'], 0)).toBe(key(['waiting_external', 'error'], 9999));
-    expect(key(['waiting_you'], 0)).not.toBe(key(['waiting_you'], 400));
+    expect(key(['waiting_you'], 0)).toBe(key(['waiting_you'], 400));
+    expect(key(['waiting_you'], 0)).not.toBe(key(['waiting_you'], 600));
     expect(key(['idle'], 0, true)).not.toBe(key(['idle'], 350, true));
   });
 

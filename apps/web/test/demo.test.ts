@@ -48,6 +48,26 @@ describe('demo office', () => {
     expect(state.inbox[0]?.kind).toBe('approval');
   });
 
+  it('has plain bots up and down, and a failed job that leaves its agent online', () => {
+    const state = createDemoOffice(START, { showcase: true }).tick(START);
+    const agents = state.snapshot?.agents ?? [];
+    const bots = agents.filter((a) => a.kind === 'worker');
+    expect(bots.some((a) => a.status !== 'error' && a.status !== 'offline')).toBe(true);
+    const down = bots.find((a) => a.status === 'error');
+    expect(down?.reason?.code).toBe('unit_failed');
+    const failedJob = state.inbox.find((i) => i.kind === 'cron_failed');
+    const owner = agents.find((a) => a.id === failedJob?.agentId);
+    expect(owner?.status).toBe('working');
+  });
+
+  it('the failed bot stays down for the whole demo', () => {
+    const demo = createDemoOffice(START);
+    for (let i = 0; i < 100; i++) {
+      const bot = demo.tick(START + i * DEMO_TICK_MS).snapshot?.agents.find((a) => a.reason);
+      expect(bot?.status).toBe('error');
+    }
+  });
+
   it('mulberry32 stays in [0, 1)', () => {
     const r = mulberry32(42);
     for (let i = 0; i < 1000; i++) {

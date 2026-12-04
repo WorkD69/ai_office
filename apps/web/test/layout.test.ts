@@ -21,10 +21,13 @@ import {
   type Placeable,
   type Rect,
 } from '../src/office/layout';
-import { signRect } from '../src/office/dynamic';
+import { signRect } from '../src/office/signs';
 import { buildTileMap, cellAt, FLOOR, VOID, WALL, wallMask } from '../src/office/tilemap';
 
-/** The demo roster (apps/web/src/data/demo.ts): 9 agents in 6 rooms. */
+/**
+ * A roster of 9 agents in 6 rooms without kinds, so everybody sits at a desk (the Services room
+ * of plain bots is tested in scene.test.ts).
+ */
 const DEMO: Placeable[] = [
   { id: 'coordinator', room: 'hq' },
   { id: 'opportunity-hunter', room: 'opportunities' },
@@ -173,12 +176,10 @@ describe('layoutOffice', () => {
   it('the room sign stays within the wall tiles kept free of decor', () => {
     for (const tiles of [ROOM_TILES, ROOM_TILES_WIDE]) {
       for (const room of layoutOffice(DEMO, 2, tiles).rooms) {
-        for (const u of [1 / 3, 0.5, 1]) {
-          const sign = signRect(room, u);
-          expect(sign.x + sign.w).toBeLessThanOrEqual(room.x + SIGN_TILES * TILE);
-          for (const d of room.decor.filter((x) => x.layer === 'wall')) {
-            expect(d.tx * TILE).toBeGreaterThanOrEqual(sign.x + sign.w);
-          }
+        const sign = signRect(room);
+        expect(sign.x + sign.w).toBeLessThanOrEqual(room.x + SIGN_TILES * TILE);
+        for (const d of room.decor.filter((x) => x.layer === 'wall')) {
+          expect(d.tx * TILE).toBeGreaterThanOrEqual(sign.x + sign.w);
         }
       }
     }

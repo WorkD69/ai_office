@@ -49,6 +49,8 @@ interface AgentSpec {
   /** Probability per tick of being picked for a state change. */
   activity: number;
   alwaysOffline?: boolean;
+  /** A plain bot whose systemd unit has failed: down for the whole demo, with that reason. */
+  failedUnit?: string;
   cron?: CronSpec[];
 }
 
@@ -129,6 +131,17 @@ const ROSTER: AgentSpec[] = [
     external: ['Waiting on exchange API rate limit'],
   },
   {
+    id: 'content-writer',
+    name: 'Content Writer',
+    role: 'Drafts channel posts from the week’s notes',
+    room: 'content',
+    kind: 'llm',
+    model: 'gpt-6-luna',
+    activity: 0.3,
+    work: ['Outlining a post about the week', 'Picking a cover image', 'Proofreading the draft'],
+    external: ['Waiting for the image generation API'],
+  },
+  {
     id: 'community-bot',
     name: 'Community Bot',
     role: 'Game community: nicknames and forum tags',
@@ -147,7 +160,7 @@ const ROSTER: AgentSpec[] = [
     model: null,
     activity: 0.25,
     work: ['Fetching channel updates', 'Posting a news card'],
-    external: ['Waiting on Telegram API flood limit'],
+    failedUnit: 'news-worker',
   },
   {
     id: 'watchdog',
@@ -246,7 +259,7 @@ export interface DemoOffice {
 const SHOWCASE: Readonly<Record<string, AgentStatus>> = {
   coordinator: 'waiting_you',
   'crypto-analyst': 'error',
-  'news-worker': 'waiting_external',
+  'content-writer': 'waiting_external',
   archivist: 'idle',
   'opportunity-hunter': 'working',
   'community-bot': 'working',
@@ -276,8 +289,8 @@ export function createDemoOffice(
     ROSTER.map((spec) => [
       spec.id,
       {
-        status: spec.alwaysOffline ? 'offline' : 'idle',
-        activity: spec.work[0] ?? null,
+        status: spec.alwaysOffline ? 'offline' : spec.failedUnit ? 'error' : 'idle',
+        activity: spec.failedUnit ? null : (spec.work[0] ?? null),
         since: startMs - 3_600_000,
         ticks: 0,
         usage: { apiCalls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 },
@@ -294,7 +307,7 @@ export function createDemoOffice(
     for (const spec of ROSTER) {
       const rt = runtime.get(spec.id) as Runtime;
       rt.ticks++;
-      if (spec.alwaysOffline) continue;
+      if (spec.alwaysOffline || spec.failedUnit) continue;
       const stuck = (rt.status === 'waiting_you' && rt.ticks < 7) || (showcase && rt.ticks < 2);
       const failing = rt.status === 'error' && rt.ticks < 5;
       if (stuck || failing || rand() > spec.activity) {
@@ -382,8 +395,9 @@ export function createDemoOffice(
         counters: [],
         hasPassport: false,
         project: null,
-        // Demo lines are free text in English, like Hermes' own activity descriptions.
-        reason: null,
+        // Demo lines are free text in English, like Hermes' own activity descriptions; only the
+        // failed bot carries a collector reason code (translated by the web app).
+        reason: spec.failedUnit ? { code: 'unit_failed', params: { unit: spec.failedUnit } } : null,
       };
     });
     const quota: Quota = {
@@ -409,7 +423,7 @@ export function createDemoOffice(
         { name: 'signals-worker', active: true },
         { name: 'signals-broker', active: true },
         { name: 'community-bot', active: true },
-        { name: 'news-worker', active: true },
+        { name: 'news-worker', active: false },
         { name: 'fail2ban', active: true },
       ],
     };

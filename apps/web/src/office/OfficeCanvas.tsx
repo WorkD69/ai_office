@@ -10,6 +10,7 @@ import type { Agent } from '@ai-office/protocol';
 import { loadSceneArt, type SceneArt } from './art';
 import { chooseGrid, hitTest, type Grid, type OfficeLayout } from './layout';
 import { frameDue, shouldAnimate } from './loop';
+import { OfficeSigns } from './OfficeSigns';
 import { OfficeRenderer, type SceneLabels } from './renderer';
 
 interface Props {
@@ -103,16 +104,16 @@ export function OfficeCanvas({
     return () => ro.disconnect();
   }, []);
 
-  // Layout depends only on who sits where, not on statuses. Ids and rooms are restricted by the
-  // protocol to [a-z0-9-], so "@" and "|" are safe separators for a stable memo key.
-  const seatKey = agents.map((a) => `${a.id}@${a.room}`).join('|');
+  // Layout depends only on who sits where (and who is a plain bot), not on statuses. Ids, rooms
+  // and kinds are restricted by the protocol to [a-z0-9-], so "@" and "|" are safe separators.
+  const seatKey = agents.map((a) => `${a.id}@${a.room}@${a.kind}`).join('|');
   const seats = useMemo(
     () =>
       seatKey === ''
         ? []
-        : seatKey.split('|').map((pair) => {
-            const [id = '', room = ''] = pair.split('@');
-            return { id, room };
+        : seatKey.split('|').map((triple) => {
+            const [id = '', room = '', kind = ''] = triple.split('@');
+            return { id, room, kind };
           }),
     [seatKey],
   );
@@ -191,36 +192,46 @@ export function OfficeCanvas({
   return (
     <div ref={wrapRef} className={`office-wrap office-wrap--${mode}`}>
       <div className="office-stage">
-        <canvas
-          ref={canvasRef}
-          className="office-canvas"
-          role="img"
-          aria-label={ariaLabel}
-          style={{ cursor: hover ? 'pointer' : 'default' }}
-          onPointerMove={(e) => {
-            if (!grid || e.pointerType !== 'mouse') return;
-            const p = toLogical(e, grid.layout);
-            const id = hitTest(grid.layout, p.x, p.y);
-            setHover(id ? { id, x: p.cssX, y: p.cssY } : null);
-          }}
-          onPointerLeave={() => setHover(null)}
-          onClick={(e) => {
-            if (!grid) return;
-            const p = toLogical(e, grid.layout);
-            onSelect(hitTest(grid.layout, p.x, p.y));
-          }}
-        />
-        {hover && hoveredAgent && (
-          <div
-            className="office-tooltip"
-            style={{ left: hover.x + 14, top: hover.y + 14 }}
-            role="tooltip"
-          >
-            <strong>{hoveredAgent.name}</strong>
-            <span>{statusLabel(hoveredAgent)}</span>
-            {hoveredAgent.activity && <em>{hoveredAgent.activity}</em>}
-          </div>
-        )}
+        <div className="office-scene">
+          <canvas
+            ref={canvasRef}
+            className="office-canvas"
+            role="img"
+            aria-label={ariaLabel}
+            style={{ cursor: hover ? 'pointer' : 'default' }}
+            onPointerMove={(e) => {
+              if (!grid || e.pointerType !== 'mouse') return;
+              const p = toLogical(e, grid.layout);
+              const id = hitTest(grid.layout, p.x, p.y);
+              setHover(id ? { id, x: p.cssX, y: p.cssY } : null);
+            }}
+            onPointerLeave={() => setHover(null)}
+            onClick={(e) => {
+              if (!grid) return;
+              const p = toLogical(e, grid.layout);
+              onSelect(hitTest(grid.layout, p.x, p.y));
+            }}
+          />
+          {configured && (
+            <OfficeSigns
+              layout={configured.layout}
+              cssPerArt={configured.cssPerArt}
+              agents={agents}
+              labels={labels}
+            />
+          )}
+          {hover && hoveredAgent && (
+            <div
+              className="office-tooltip"
+              style={{ left: hover.x + 14, top: hover.y + 14 }}
+              role="tooltip"
+            >
+              <strong>{hoveredAgent.name}</strong>
+              <span>{statusLabel(hoveredAgent)}</span>
+              {hoveredAgent.activity && <em>{hoveredAgent.activity}</em>}
+            </div>
+          )}
+        </div>
       </div>
       {!art && (
         <div className="office-status" role={artFailed ? 'alert' : 'status'}>

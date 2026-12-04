@@ -49,6 +49,7 @@ colorize formula (`webview-ui/src/office/colorize.ts`) rewritten in `apps/web/sr
 | ------------------------------------------------------------- | ----------------------------------- |
 | Status badges in the scene (bubbles «!», hourglass, «×», dot) | `apps/web/src/office/badges.ts`     |
 | Raised-hand arm (drawn in each character's own colours)       | `apps/web/src/office/characters.ts` |
+| Server rack of a plain bot in the «Сервисы» room              | `apps/web/src/office/rack.ts`       |
 | Favicon                                                       | `apps/web/public/favicon.svg`       |
 
 Packs that forbid redistribution (for example LimeZu Modern Interiors / Modern Office) must
