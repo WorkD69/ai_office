@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   backingFor,
   chooseGrid,
+  desksPerRow,
   MAX_CANVAS_AREA,
   MAX_CANVAS_SIDE,
   FLOOR_PAD_TOP,
@@ -296,6 +297,55 @@ describe('chooseGrid', () => {
     const { layout, scale } = chooseGrid([], PHONE, 'scroll');
     expect(layout.rooms).toEqual([]);
     expect(scale).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('phone layout (scroll mode)', () => {
+  /** 12 rooms, some with 3+ agents (they span the row), 41 agents in total. */
+  const CROWD: Placeable[] = Array.from({ length: 12 }, (_, r) =>
+    Array.from({ length: (r % 5) + 1 }, (_, i) => ({ id: `r${r}-a${i}`, room: `room-${r}` })),
+  ).flat();
+
+  for (const width of [320, 360, 375, 390, 412, 430]) {
+    it(`${width} px: 2 columns at the largest integer scale, never wider than the screen`, () => {
+      for (const roster of [DEMO, CROWD]) {
+        const viewport = { width, height: 700, dpr: 3 };
+        const { layout, scale, cssPerArt } = chooseGrid(roster, viewport, 'scroll');
+        expect(layout.cols).toBe(2);
+        expect(Number.isInteger(scale)).toBe(true);
+        expect(layout.width * cssPerArt).toBeLessThanOrEqual(width);
+        expect(layout.width * scale).toBeLessThanOrEqual(width);
+        // The largest scale: one more and 2 columns no longer fit.
+        expect(layout.width * (scale + 1)).toBeGreaterThan(width);
+      }
+    });
+  }
+
+  it('a half-width room holds 1 desk per row, a full-width room 2', () => {
+    const { layout } = chooseGrid(CROWD, PHONE, 'scroll');
+    const half = layout.rooms.filter((r) => r.tw < layout.tilesW);
+    const full = layout.rooms.filter((r) => r.tw === layout.tilesW);
+    expect(half.length).toBeGreaterThan(0);
+    expect(full.length).toBeGreaterThan(0);
+    for (const room of half) expect(desksPerRow(room.tw)).toBe(1);
+    for (const room of full) expect(desksPerRow(room.tw)).toBe(2);
+    // Desks of one room never stick out of it.
+    for (const room of layout.rooms)
+      for (const desk of room.desks) expect(inside(desk, room)).toBe(true);
+  });
+
+  it('many agents only make the office taller, not wider', () => {
+    const few = chooseGrid(DEMO, PHONE, 'scroll');
+    const many = chooseGrid(CROWD, PHONE, 'scroll');
+    expect(many.layout.width).toBe(few.layout.width);
+    expect(many.layout.height).toBeGreaterThan(PHONE.height / many.cssPerArt);
+  });
+
+  it('a screen narrower than 2 columns at 1x falls back to 1 column instead of overflowing', () => {
+    const viewport = { width: 150, height: 600, dpr: 2 };
+    const { layout, cssPerArt } = chooseGrid(DEMO, viewport, 'scroll');
+    expect(layout.cols).toBe(1);
+    expect(layout.width * cssPerArt).toBeLessThanOrEqual(viewport.width);
   });
 });
 

@@ -20,6 +20,20 @@
   --idle: #b9b2c6;
   --off: #5d566b;
   --panel-w: 392px;
+  /* Safe areas: the notch / home bar (env) or, in Telegram full screen, the device inset plus
+     Telegram's own controls on top (--tg-*, set by telegram-web-app.js, Bot API 8.0+). */
+  --safe-top: max(
+    env(safe-area-inset-top, 0px),
+    calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))
+  );
+  --safe-bottom: max(
+    env(safe-area-inset-bottom, 0px),
+    calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px))
+  );
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--tg-safe-area-inset-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--tg-safe-area-inset-right, 0px));
+  --phone-header-h: 44px;
+  --phone-tabs-h: 56px;
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   color-scheme: dark;
@@ -71,8 +85,35 @@ button {
   grid-template-columns: minmax(0, 1fr) var(--panel-w);
 }
 
-.app--narrow .layout {
-  grid-template-rows: minmax(240px, 46dvh) minmax(0, 1fr);
+/* Phone: banners, 44 px header, the office (or a tab page) in between, 56 px tabs. */
+.app--narrow {
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+}
+
+.phone {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.phone > .scene,
+.phone__page {
+  position: absolute;
+  inset: 0;
+}
+
+.phone__page {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scene[hidden] {
+  display: none;
 }
 
 .scene {
@@ -198,11 +239,6 @@ button {
   border-left: 2px solid var(--border);
 }
 
-.app--narrow .panel {
-  border-left: 0;
-  border-top: 2px solid var(--border);
-}
-
 .panel__scroll {
   height: 100%;
   overflow-y: auto;
@@ -210,10 +246,6 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.app--narrow .panel__scroll {
-  padding: 12px 12px calc(76px + env(safe-area-inset-bottom));
 }
 
 /* ------------------------------------------------------------------ banners */
@@ -247,14 +279,6 @@ button {
   gap: 10px;
 }
 
-.app--narrow .header {
-  padding: 10px 12px;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 2px solid var(--border);
-}
-
 .header__brand {
   display: flex;
   align-items: center;
@@ -267,12 +291,6 @@ button {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-}
-
-.app--narrow .header__brand h1 {
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  white-space: nowrap;
 }
 
 .header__logo {
@@ -290,10 +308,6 @@ button {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-.app--narrow .pill {
-  margin-left: 4px;
 }
 
 .pill--online {
@@ -323,24 +337,11 @@ button {
   margin: 0;
 }
 
-.app--narrow .counters {
-  display: flex;
-  gap: 12px;
-}
-
 .counters > div {
   padding: 8px 10px;
   background: var(--surface);
   border: 2px solid var(--border);
   box-shadow: 3px 3px 0 var(--shadow);
-}
-
-.app--narrow .counters > div {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  text-align: right;
 }
 
 .counters dt {
@@ -356,12 +357,94 @@ button {
   font: 800 22px/1.1 var(--mono);
 }
 
-.app--narrow .counters dt {
-  font-size: 9px;
+/* ------------------------------------------------------------------ phone header */
+.phead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--phone-header-h);
+  padding: 0 6px 0 12px;
+  white-space: nowrap;
+  /* The rule is inset so the header stays exactly 44 px and its buttons 44 px tall. */
+  box-shadow: inset 0 -2px 0 var(--border);
 }
 
-.app--narrow .counters dd {
-  font-size: 16px;
+.phead__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.phead__conn {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+
+.phead__agents {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.phead__btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.phead__needs {
+  color: var(--muted);
+}
+
+.phead__needs--alert {
+  color: var(--warn);
+}
+
+.phead__bar {
+  display: block;
+  width: 18px;
+  height: 10px;
+  padding: 1px;
+  border: 2px solid currentColor;
+}
+
+.phead__bar > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
+.phead__quota--ok .phead__bar {
+  color: var(--ok);
+}
+
+.phead__quota--warn .phead__bar {
+  color: var(--warn);
+}
+
+.phead__quota--bad .phead__bar {
+  color: var(--bad);
 }
 
 .counters__active {
@@ -751,10 +834,10 @@ span.feed__text {
 }
 
 .app--narrow .drawer {
-  position: fixed;
+  /* Inside .phone: sits right above the tabs, which stay visible. */
+  position: absolute;
   inset: auto 0 0;
-  max-height: 64dvh;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  max-height: 85%;
   border-top: 2px solid var(--accent);
   box-shadow: 0 -12px 30px var(--shadow);
   animation-name: slide-up;
@@ -915,14 +998,13 @@ span.feed__text {
 
 /* ------------------------------------------------------------------ mobile tabs */
 .tabs {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 8;
+  flex: none;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  padding-bottom: env(safe-area-inset-bottom);
+  /* 56 px of buttons plus the home-bar area; the side insets are already on .app--narrow. */
+  padding-bottom: var(--safe-bottom);
   background: var(--surface);
-  border-top: 2px solid var(--border);
+  box-shadow: inset 0 2px 0 var(--border);
 }
 
 .tabs__btn {
@@ -930,7 +1012,7 @@ span.feed__text {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 52px;
+  height: var(--phone-tabs-h);
   background: none;
   border: 0;
   border-top: 3px solid transparent;

@@ -355,7 +355,8 @@ export function backingFor(
 /**
  * Picks columns, room width and the integer CSS scale from the CSS size of the area (the
  * grid does not depend on the device pixel ratio), then the backing resolution.
- * - `scroll` (phones): 2 columns that fill the width; the office scrolls down, never sideways.
+ * - `scroll` (phones): 2 columns at the largest integer scale that fits the width; the office
+ *   scrolls down, never sideways (below 2 columns at 1x, a single column).
  * - `fit` (laptops): the largest scale at which the whole office fits; if that is below 2x,
  *   keep 2x and let the office scroll down.
  * The wider rooms (with a decor strip) win only when they cost no scale.
@@ -393,8 +394,14 @@ export function chooseGrid(
   });
 
   if (mode === 'scroll') {
+    // Never sideways: on a screen too narrow for 2 columns even at 1x, fall back to 1 column.
+    const fitting = options.filter((l) => l.width <= areaW);
+    const phone =
+      fitting.length > 0
+        ? fitting
+        : [ROOM_TILES, ROOM_TILES_WIDE].map((tiles) => layoutOffice(agents, 1, tiles));
     const pick = best(
-      options.map((layout) => {
+      phone.map((layout) => {
         const scale = Math.max(1, widthScale(layout));
         return { layout, scale, rank: [scale, layout.roomTiles] };
       }),

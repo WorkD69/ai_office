@@ -15,9 +15,12 @@ import { useNow } from './ui/common';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Header } from './ui/Header';
 import { Inbox } from './ui/Inbox';
+import { PhoneHeader } from './ui/PhoneHeader';
 import { Feed, HostCard, QuotaCard } from './ui/Widgets';
 
-type Tab = 'inbox' | 'agents' | 'feed';
+/** Phone tabs. «Команда» and «Сводка» hold the existing cards until #7 redesigns them. */
+type Tab = 'office' | 'team' | 'summary';
+const TABS: readonly Tab[] = ['office', 'team', 'summary'];
 const ACTIVE: ReadonlySet<Agent['status']> = new Set([
   'working',
   'waiting_you',
@@ -48,7 +51,7 @@ export function App() {
   const { mode, connection, state } = useOffice();
   const narrow = useMediaQuery('(max-width: 899px)');
   const now = useNow();
-  const [tab, setTab] = useState<Tab>('inbox');
+  const [tab, setTab] = useState<Tab>('office');
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('select'),
   );
@@ -61,6 +64,10 @@ export function App() {
     if (id) haptic();
   }, []);
   const close = useCallback(() => setSelectedId(null), []);
+  const openTab = useCallback((id: Tab) => {
+    setTab(id);
+    setSelectedId(null);
+  }, []);
 
   // Telegram's native Back button closes the agent details.
   useEffect(() => {
@@ -110,7 +117,16 @@ export function App() {
         : null;
 
   const inbox = state?.inbox ?? [];
-  const header = (
+  const quotas = state?.snapshot?.quotas ?? [];
+  const header = narrow ? (
+    <PhoneHeader
+      connection={connection}
+      total={agents.length}
+      needsYou={inbox.length}
+      quotas={quotas}
+      onOpenSummary={() => openTab('summary')}
+    />
+  ) : (
     <Header
       connection={connection}
       total={agents.length}
@@ -123,98 +139,115 @@ export function App() {
   const teamCard = (
     <AgentList agents={agents} selectedId={selectedId} now={now} onSelect={select} />
   );
+  const quotaCard = <QuotaCard quotas={quotas} now={now} />;
+  const hostCard = <HostCard host={state?.snapshot?.host ?? null} />;
   const widgets = (
     <div className="widgets">
-      <QuotaCard quotas={state?.snapshot?.quotas ?? []} now={now} />
-      <HostCard host={state?.snapshot?.host ?? null} />
+      {quotaCard}
+      {hostCard}
     </div>
   );
   const feedCard = <Feed events={state?.feed ?? []} now={now} onSelect={select} />;
   const drawer = selected && <AgentDrawer agent={selected} now={now} onClose={close} />;
 
-  return (
-    <div className={`app ${narrow ? 'app--narrow' : 'app--wide'}`}>
+  const scene = (
+    <div className={`scene${staleText ? ' scene--stale' : ''}`} hidden={narrow && tab !== 'office'}>
+      {state && !state.snapshot ? (
+        <div className="scene__loading" role="status">
+          <div>
+            <strong>{t('scene.waitingTitle')}</strong>
+            {t('scene.waitingBody')}
+          </div>
+        </div>
+      ) : state ? (
+        <ErrorBoundary fallback={<div className="scene__fallback">{t('scene.unavailable')}</div>}>
+          <OfficeCanvas
+            agents={sceneAgents}
+            selectedId={selectedId}
+            onSelect={select}
+            labels={labels}
+            ariaLabel={t('scene.label', { count: agents.length })}
+            mode={narrow ? 'scroll' : 'fit'}
+            statusLabel={(a) => t(`status.${a.status}`)}
+            unavailableText={t('scene.unavailable')}
+            loadingText={t('scene.artLoading')}
+            artFailedText={t('scene.artFailed')}
+            retryText={t('scene.retry')}
+          />
+        </ErrorBoundary>
+      ) : (
+        <div className="scene__loading">{t('conn.connecting')}</div>
+      )}
+    </div>
+  );
+
+  const banners = (
+    <>
       {mode === 'demo' && <div className="banner banner--demo">{t('demo.banner')}</div>}
       {staleText && (
         <div className="banner banner--warn" role="alert">
           {staleText}
         </div>
       )}
-      {narrow && header}
-      <main className="layout">
-        <div className={`scene${staleText ? ' scene--stale' : ''}`}>
-          {state && !state.snapshot ? (
-            <div className="scene__loading" role="status">
-              <div>
-                <strong>{t('scene.waitingTitle')}</strong>
-                {t('scene.waitingBody')}
-              </div>
-            </div>
-          ) : state ? (
-            <ErrorBoundary
-              fallback={<div className="scene__fallback">{t('scene.unavailable')}</div>}
-            >
-              <OfficeCanvas
-                agents={sceneAgents}
-                selectedId={selectedId}
-                onSelect={select}
-                labels={labels}
-                ariaLabel={t('scene.label', { count: agents.length })}
-                mode={narrow ? 'scroll' : 'fit'}
-                statusLabel={(a) => t(`status.${a.status}`)}
-                unavailableText={t('scene.unavailable')}
-                loadingText={t('scene.artLoading')}
-                artFailedText={t('scene.artFailed')}
-                retryText={t('scene.retry')}
-              />
-            </ErrorBoundary>
-          ) : (
-            <div className="scene__loading">{t('conn.connecting')}</div>
-          )}
-        </div>
-        <div className="panel">
-          {narrow ? (
-            <div className="panel__scroll">
-              {tab === 'inbox' && (
-                <>
-                  {inboxCard}
-                  {widgets}
-                </>
-              )}
-              {tab === 'agents' && teamCard}
-              {tab === 'feed' && feedCard}
-            </div>
-          ) : (
-            <div className="panel__scroll">
-              {header}
+    </>
+  );
+
+  if (narrow) {
+    return (
+      <div className="app app--narrow">
+        {banners}
+        {header}
+        <main className="phone">
+          {scene}
+          {tab === 'team' && <div className="phone__page">{teamCard}</div>}
+          {tab === 'summary' && (
+            <div className="phone__page">
               {inboxCard}
-              {teamCard}
-              {widgets}
+              {quotaCard}
               {feedCard}
+              {hostCard}
             </div>
           )}
           {drawer}
-        </div>
-      </main>
-      {narrow && (
-        <nav className="tabs" aria-label="Sections">
-          {(['inbox', 'agents', 'feed'] as const).map((id) => (
+        </main>
+        <nav className="tabs" aria-label={t('tab.nav')}>
+          {TABS.map((id) => (
             <button
               key={id}
               type="button"
               className={`tabs__btn${tab === id ? ' tabs__btn--active' : ''}`}
               aria-current={tab === id ? 'page' : undefined}
-              onClick={() => {
-                setTab(id);
-                setSelectedId(null);
-              }}
+              onClick={() => openTab(id)}
             >
               {t(`tab.${id}`)}
-              {id === 'inbox' && inbox.length > 0 && <span className="badge">{inbox.length}</span>}
+              {id === 'summary' && inbox.length > 0 && (
+                <span className="badge" aria-label={t('tab.badge', { count: inbox.length })}>
+                  {inbox.length}
+                </span>
+              )}
             </button>
           ))}
         </nav>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="app app--wide">
+      {banners}
+      <main className="layout">
+        {scene}
+        <div className="panel">
+          <div className="panel__scroll">
+            {header}
+            {inboxCard}
+            {teamCard}
+            {widgets}
+            {feedCard}
+          </div>
+          {drawer}
+        </div>
+      </main>
     </div>
   );
 }
