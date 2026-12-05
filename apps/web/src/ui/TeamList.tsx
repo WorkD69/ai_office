@@ -79,7 +79,7 @@ function Group({
       <h3 id={id} className="team-group__title">
         {title} · {list.length}
       </h3>
-      <ul className="members" aria-labelledby={id}>
+      <ul className="members" role="list" aria-labelledby={id}>
         {list.map((a) => (
           <li key={a.id}>
             <Member agent={a} selected={a.id === selectedId} onSelect={onSelect} />

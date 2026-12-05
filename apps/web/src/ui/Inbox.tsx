@@ -30,7 +30,7 @@ export function Inbox({ items, now, onSelect }: Props) {
       {items.length === 0 ? (
         <p className="empty">✓ {emptyText(tr, 'inbox')}</p>
       ) : (
-        <ul className="inbox">
+        <ul className="inbox" role="list">
           {items.map((item) => (
             <li key={item.id}>
               <button

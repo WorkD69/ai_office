@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,8 +12,17 @@ import { createDemoOffice } from '../src/data/demo';
 import { createTranslator, I18nContext } from '../src/i18n';
 import { inboxText } from '../src/lib/messages';
 import { providerLabel, windowLabel } from '../src/lib/quota';
-import { emptyText, summaryBlocks, summaryDetails, summaryServices } from '../src/lib/summary';
-import { Summary } from '../src/ui/Summary';
+import {
+  emptyText,
+  SUMMARY_FEED_LIMIT,
+  summaryBlocks,
+  summaryDetails,
+  summaryServices,
+} from '../src/lib/summary';
+import { reducer } from '../src/data/useOffice';
+import { freshness } from '../src/lib/freshness';
+import { FeedCard, Summary, SummaryDetails } from '../src/ui/Summary';
+import { TeamList } from '../src/ui/TeamList';
 
 const AT = '2026-12-01T10:00:00.000Z';
 const NOW = Date.parse(AT);
@@ -84,14 +93,14 @@ const cronFailed: InboxItem = {
   since: AT,
 };
 
-function render(state: OfficeState | null): string {
+function markup<P extends object>(node: FunctionComponent<P>, props: P): string {
   return renderToStaticMarkup(
-    createElement(
-      I18nContext.Provider,
-      { value: ru },
-      createElement(Summary, { state, now: NOW, onSelect: () => {} }),
-    ),
+    createElement(I18nContext.Provider, { value: ru }, createElement(node, props)),
   );
+}
+
+function render(state: OfficeState | null): string {
+  return markup(Summary, { state, now: NOW, onSelect: () => {} });
 }
 
 /** `data-block` values in document order. */
@@ -218,5 +227,78 @@ describe('summary details', () => {
     expect(html).toMatch(/<details[^>]*data-block="details"[^>]*>/);
     expect(html).not.toMatch(/<details[^>]*open/);
     expect(html).toContain('<summary>Подробнее</summary>');
+  });
+});
+
+describe('feed «показать все»', () => {
+  it('is a disclosure button that names the list it expands', () => {
+    const events = Array.from({ length: SUMMARY_FEED_LIMIT + 3 }, (_, i) => ({
+      id: `e${i}`,
+      at: new Date(NOW - i * 60_000).toISOString(),
+      agentId: 'hunter',
+      level: 'info' as const,
+      code: 'joined' as const,
+      params: { name: `Agent ${i}` },
+    }));
+    const html = markup(FeedCard, { events, now: NOW, onSelect: () => {} });
+    const list = /<ol[^>]*id="([^"]+)"/.exec(html);
+    expect(list).not.toBeNull();
+    const button = /<button[^>]*class="more-btn"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(button).toContain('aria-expanded="false"');
+    expect(button).toContain(`aria-controls="${list?.[1]}"`);
+    expect(html.match(/<li/g)).toHaveLength(SUMMARY_FEED_LIMIT);
+    expect(html).toContain(`Показать все (${SUMMARY_FEED_LIMIT + 3})`);
+  });
+});
+
+describe('summary details rendering', () => {
+  const state = office({ inbox: [cronFailed], snapshot: snapshot({ host: HOST }) });
+
+  it('builds no rows while collapsed', () => {
+    const html = markup(SummaryDetails, { state });
+    expect(html).toContain('<summary>Подробнее</summary>');
+    expect(html).not.toContain('<dl');
+    expect(html).not.toContain('Снимок собран');
+  });
+
+  it('shows the rows once open', () => {
+    const html = markup(SummaryDetails, { state, initialOpen: true });
+    expect(html).toMatch(/<details[^>]*open/);
+    expect(html).toContain('Снимок собран');
+    expect(html).toContain('cron_failed · job=scan B');
+  });
+});
+
+describe('lists without bullets', () => {
+  it('keep the list role for VoiceOver', () => {
+    const agents = [agent(), agent({ id: 'bot', name: 'Bot', kind: 'worker' })];
+    const team = markup(TeamList, { agents, selectedId: null, onSelect: () => {} });
+    expect(team.match(/<ul class="members" role="list"/g)).toHaveLength(2);
+    const html = render(
+      office({
+        inbox: [cronFailed],
+        feed: [
+          { id: 'e', at: AT, agentId: null, level: 'info', code: 'joined', params: { name: 'X' } },
+        ],
+        snapshot: snapshot({ agents }),
+      }),
+    );
+    expect(html).toContain('<ul class="inbox" role="list"');
+    expect(html).toMatch(/<ol class="feed"[^>]*role="list"/);
+    expect(html).toContain('<ul class="bots" role="list"');
+  });
+});
+
+describe('freshness with the Worker re-sending unchanged state', () => {
+  it('stays fresh when the same snapshot arrives with a new timestamp', () => {
+    const view = { mode: 'live' as const, connection: 'online' as const, state: office() };
+    const later = NOW + 70_000;
+    expect(freshness(view.state, later).kind).toBe('stale');
+    const refreshed = office({
+      snapshot: snapshot({ generatedAt: new Date(later - 5000).toISOString() }),
+      collectorLastSeenAt: new Date(later - 5000).toISOString(),
+    });
+    const next = reducer(view, { type: 'state', state: refreshed });
+    expect(freshness(next.state, later).kind).toBe('fresh');
   });
 });

@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Agent, FeedEvent, Host, OfficeState, Quota } from '@ai-office/protocol';
 import { useI18n } from '../i18n';
 import { sortFeed } from '../lib/feed';
@@ -115,17 +115,31 @@ export function FeedCard({
   const tr = useI18n();
   const { t } = tr;
   const [all, setAll] = useState(false);
+  const listId = useId();
+  const listRef = useRef<HTMLOListElement>(null);
+  // Set by a click on «показать все»: focus then moves to the first row it revealed (W3C
+  // disclosure pattern), otherwise Tab from the button would skip the rows above it.
+  const revealRef = useRef(false);
   const sorted = sortFeed(events);
   const shown = all ? sorted : sorted.slice(0, SUMMARY_FEED_LIMIT);
+  useEffect(() => {
+    if (!all || !revealRef.current) return;
+    revealRef.current = false;
+    listRef.current?.querySelector<HTMLElement>(`[data-reveal]`)?.focus();
+  }, [all]);
   return (
     <section className="card" aria-labelledby="feed-title" data-block="feed">
       <h2 id="feed-title">{t('feed.title')}</h2>
       {sorted.length === 0 ? (
         <p className="empty">{emptyText(tr, 'feed')}</p>
       ) : (
-        <ol className="feed">
-          {shown.map((e) => (
-            <li key={e.id} className={`feed__item feed__item--${e.level}`}>
+        <ol className="feed" id={listId} ref={listRef} role="list">
+          {shown.map((e, i) => (
+            <li
+              key={e.id}
+              className={`feed__item feed__item--${e.level}`}
+              {...(i === SUMMARY_FEED_LIMIT ? { tabIndex: -1, 'data-reveal': '' } : {})}
+            >
               {e.agentId ? (
                 <button
                   type="button"
@@ -145,7 +159,16 @@ export function FeedCard({
         </ol>
       )}
       {sorted.length > SUMMARY_FEED_LIMIT && (
-        <button type="button" className="more-btn" onClick={() => setAll((v) => !v)}>
+        <button
+          type="button"
+          className="more-btn"
+          aria-expanded={all}
+          aria-controls={listId}
+          onClick={() => {
+            revealRef.current = !all;
+            setAll(!all);
+          }}
+        >
           {all ? t('feed.showLess') : t('feed.showAll', { count: sorted.length })}
         </button>
       )}
@@ -197,7 +220,7 @@ export function ServicesCard({
       {bots.length === 0 ? (
         <p className="empty">{emptyText(tr, 'services')}</p>
       ) : (
-        <ul className="bots">
+        <ul className="bots" role="list">
           {bots.map((a) => {
             const state = serviceView(a.status, 0, true).state;
             return (
@@ -220,12 +243,28 @@ export function ServicesCard({
   );
 }
 
-/** «Подробнее»: technical facts with Russian labels, collapsed by default. */
-export function SummaryDetails({ state }: { state: OfficeState }) {
+/**
+ * «Подробнее»: technical facts with Russian labels, collapsed by default. The rows are built only
+ * while it is open and only when the state changes, not on every clock tick: a large snapshot has
+ * well over a thousand of them.
+ */
+export function SummaryDetails({
+  state,
+  initialOpen = false,
+}: {
+  state: OfficeState;
+  initialOpen?: boolean;
+}) {
   const tr = useI18n();
-  const sections = summaryDetails(tr, state);
+  const [open, setOpen] = useState(initialOpen);
+  const sections = useMemo(() => (open ? summaryDetails(tr, state) : []), [open, tr, state]);
   return (
-    <details className="card card-more summary-more" data-block="details">
+    <details
+      className="card card-more summary-more"
+      data-block="details"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <summary>{tr.t('summary.more')}</summary>
       {sections.map((s) => (
         <section key={s.title} className="summary-more__section">
