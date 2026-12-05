@@ -203,7 +203,8 @@ button {
 
 /* ------------------------------------------------------- signs over the scene */
 /* Room signs and name plates (docs/design.md): DOM, not canvas, so Cyrillic stays crisp. Boxes
-   come from signs.ts in whole device pixels; taps go through to the canvas. */
+   come from signs.ts in whole device pixels. Plates are buttons for their own agent; the rest
+   lets taps through. Heights are set inline (signFit), so no sign outgrows its row. */
 .office-signs {
   position: absolute;
   inset: 0;
@@ -226,7 +227,6 @@ button {
   align-items: center;
   gap: 4px;
   max-width: 100%;
-  height: 18px;
   padding: 0 5px;
   box-sizing: border-box;
   background: var(--bg);
@@ -234,6 +234,24 @@ button {
   color: var(--text);
   font: 700 11px/1 var(--font);
   white-space: nowrap;
+}
+
+button.sign {
+  margin: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+button.sign:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* A scale too small for the full sign: smaller type and frame, still within its row. */
+.sign--compact {
+  padding: 0 3px;
+  border-width: 1px;
+  font-size: 9px;
 }
 
 /* The name is cut by the width of the sign; a "#N" tail never is ("Claude Co… #2"). */
@@ -301,7 +319,6 @@ button {
 
 /* "up / down" line of a bot's rack, under the rack. */
 .sign--state {
-  height: 14px;
   padding: 0 4px;
   border-width: 1px;
   font-size: 10px;

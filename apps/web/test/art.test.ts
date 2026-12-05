@@ -281,6 +281,19 @@ describe('animationKey: when the canvas needs a redraw', () => {
     expect(key(['idle'], 0, true)).not.toBe(key(['idle'], 350, true));
   });
 
+  it('a bot only counts with frames its rack shows: blinking lights when working', () => {
+    // A rack has no hand and no "!" bubble: a waiting bot must not redraw the canvas.
+    expect(animationKey([], false, 0, false, ['waiting_you'])).toBe(
+      animationKey([], false, 650, false, ['waiting_you']),
+    );
+    expect(animationKey([], false, 850, false, ['waiting_you', 'error', 'idle'])).toBe(
+      animationKey([], false, 0, false, ['waiting_you', 'error', 'idle']),
+    );
+    expect(animationKey([], false, 0, false, ['working'])).not.toBe(
+      animationKey([], false, 400, false, ['working']),
+    );
+  });
+
   it('never changes with reduced motion', () => {
     for (const t of [0, 400, 900, 12345]) {
       expect(animationKey(['working', 'waiting_you'], true, t, true)).toBe('still');

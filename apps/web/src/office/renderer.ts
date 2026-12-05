@@ -72,12 +72,13 @@ export class OfficeRenderer {
   draw(frame: SceneFrame, labels: SceneLabels, t: number, still: boolean): boolean {
     const { layout, background, art, ctx } = this;
     if (!layout || !background || !art) return false;
-    const anim = animationKey(
-      frame.agents.map((a) => a.status),
-      frame.selectedId !== null,
-      t,
-      still,
-    );
+    const desks: AgentStatus[] = [];
+    const racks: AgentStatus[] = [];
+    for (const a of frame.agents) {
+      const seat = layout.seats.get(a.id);
+      if (seat) (seat.slot === 'rack' ? racks : desks).push(a.status);
+    }
+    const anim = animationKey(desks, frame.selectedId !== null, t, still, racks);
     const prev = this.shown.frame;
     const same =
       prev !== null &&

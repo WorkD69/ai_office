@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Agent } from '@ai-office/protocol';
 import { roomLabel, useI18n } from '../i18n';
+import { effectiveRoom } from '../office/layout';
 import { agentDetail } from '../lib/messages';
 import { formatClock, formatCompact } from '../lib/time';
 import { RelativeTime, StatusDot } from './common';
@@ -53,7 +54,7 @@ export function AgentDrawer({ agent, now, onClose }: Props) {
         <dt>{t('drawer.kind')}</dt>
         <dd>{t(`kind.${agent.kind}`)}</dd>
         <dt>{t('drawer.room')}</dt>
-        <dd>{roomLabel(tr, agent.room)}</dd>
+        <dd>{roomLabel(tr, effectiveRoom(agent))}</dd>
         <dt>{t('drawer.model')}</dt>
         <dd>{agent.model ?? t('drawer.none')}</dd>
         <dt>{t('drawer.lastActivity')}</dt>

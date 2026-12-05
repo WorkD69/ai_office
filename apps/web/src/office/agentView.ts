@@ -78,17 +78,19 @@ export const SELECTION_BLINK_MS = 350;
 
 /**
  * Everything time-based the scene shows, as a string: the canvas is redrawn only when it
- * changes (or the data does). With reduced motion it never changes.
+ * changes (or the data does). With reduced motion it never changes. `statuses` are agents at
+ * desks; `rackStatuses` are bots, whose racks only blink when working (no hand, no "!").
  */
 export function animationKey(
   statuses: readonly AgentStatus[],
   selected: boolean,
   t: number,
   still: boolean,
+  rackStatuses: readonly AgentStatus[] = [],
 ): string {
   if (still) return 'still';
   const tick = (period: number, frames: number) => Math.floor(Math.max(0, t) / period) % frames;
-  const working = statuses.includes('working');
+  const working = statuses.includes('working') || rackStatuses.includes('working');
   const waiting = statuses.includes('waiting_you');
   return [
     working ? tick(MONITOR_FRAME_MS, 3) : '-',

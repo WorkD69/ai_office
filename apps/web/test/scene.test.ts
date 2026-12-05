@@ -4,6 +4,7 @@ import { agentView, serviceView } from '../src/office/agentView';
 import { BADGE_COLOURS } from '../src/office/badges';
 import {
   chooseGrid,
+  effectiveRoom,
   hitTest,
   layoutOffice,
   LOUNGE,
@@ -16,10 +17,11 @@ import {
   WALL_TILES,
   type Placeable,
 } from '../src/office/layout';
+import { createTranslator, roomLabel } from '../src/i18n';
 import { getPixel } from '../src/office/pixels';
 import { RACK_H, RACK_LED_COLOURS, RACK_W, rackPixels } from '../src/office/rack';
 import { roomTheme } from '../src/office/rooms';
-import { signBoxes, splitNameTail } from '../src/office/signs';
+import { signBoxes, signFit, splitNameTail, type SignKind } from '../src/office/signs';
 
 /** The demo roster with kinds (apps/web/src/data/demo.ts). */
 const ROSTER: Placeable[] = [
@@ -89,6 +91,14 @@ describe('Services room: plain bots are not at desks', () => {
       });
     }
   }
+
+  it('cards and the team list name the room the bot is drawn in', () => {
+    expect(effectiveRoom({ room: 'server', kind: 'worker' })).toBe(SERVICES_ROOM);
+    expect(effectiveRoom({ room: 'server', kind: 'llm' })).toBe('server');
+    expect(effectiveRoom({ room: 'dev', kind: 'dev' })).toBe('dev');
+    const ru = createTranslator('ru');
+    expect(roomLabel(ru, effectiveRoom({ room: 'server', kind: 'worker' }))).toBe('Сервисы');
+  });
 
   it('a tap on a rack selects its bot', () => {
     const layout = layoutOffice(ROSTER, 2);
@@ -206,7 +216,23 @@ describe('name on the sign: cut by width, the "#N" tail stays', () => {
     expect(splitNameTail('Coordinator')).toEqual({ head: 'Coordinator', tail: null });
     expect(splitNameTail('#2')).toEqual({ head: '#2', tail: null });
     expect(splitNameTail('Bot #2b')).toEqual({ head: 'Bot #2b', tail: null });
-    expect(splitNameTail('Bot#2')).toEqual({ head: 'Bot#2', tail: null });
+  });
+
+  it('keeps the tail without a space too, so #1 and #2 still differ', () => {
+    expect(splitNameTail('SyncPaymentsSynchronizer#1')).toEqual({
+      head: 'SyncPaymentsSynchronizer',
+      tail: '#1',
+    });
+    expect(splitNameTail('SyncPaymentsSynchronizer#2').tail).toBe('#2');
+  });
+
+  it('a tail too long for the sign is cut with the name, never overflows it', () => {
+    // A date-like number is not a short "#N": cut at the end like any text.
+    expect(splitNameTail('Bot #2026120501', 152)).toEqual({ head: 'Bot #2026120501', tail: null });
+    expect(splitNameTail('Bot #1234', 152).tail).toBe('#1234');
+    // On a 60.8 px sign even "#123" would take more than a third of it.
+    expect(splitNameTail('Bot #123', 60.8).tail).toBeNull();
+    expect(splitNameTail('Bot #2', 60.8).tail).toBe('#2');
   });
 });
 
@@ -234,6 +260,41 @@ describe('DOM signs over the canvas', () => {
       }
     });
   }
+
+  // 300 px at DPR 1.25 is the smallest case: 0.8 CSS px per art pixel, rows of 12.8 px.
+  it('no sign is taller than its row, so it never covers a neighbour slot', () => {
+    for (const viewport of [
+      { width: 300, height: 640, dpr: 1.25 },
+      { width: 320, height: 568, dpr: 2 },
+      { width: 390, height: 844, dpr: 3 },
+    ]) {
+      const grid = chooseGrid(ROSTER, viewport, 'scroll');
+      const { rooms, seats } = signBoxes(grid.layout, grid.cssPerArt);
+      const rows: Array<{ kind: SignKind; height: number }> = [
+        ...rooms.map((r) => ({ kind: 'room' as const, height: r.row.height })),
+        ...seats.map((s) => ({ kind: 'plate' as const, height: s.plate.height })),
+        ...seats.flatMap((s) =>
+          s.state ? [{ kind: 'state' as const, height: s.state.height }] : [],
+        ),
+      ];
+      for (const row of rows) {
+        expect(signFit(row.kind, row.height).height).toBeLessThanOrEqual(row.height);
+      }
+    }
+    expect(signFit('plate', 12.8)).toEqual({ height: 12.8, compact: true });
+    expect(signFit('plate', 32)).toEqual({ height: 18, compact: false });
+  });
+
+  it('a plate opens its own agent: it lies in the slot of the agent it names', () => {
+    const grid = chooseGrid(ROSTER, { width: 300, height: 640, dpr: 1.25 }, 'scroll');
+    const c = grid.cssPerArt;
+    for (const s of signBoxes(grid.layout, c).seats) {
+      const top = s.plate.top + (s.plate.height - signFit('plate', s.plate.height).height) / 2;
+      for (const y of [top, top + signFit('plate', s.plate.height).height - 0.01]) {
+        expect(hitTest(grid.layout, (s.plate.left + s.plate.width / 2) / c, y / c)).toBe(s.agentId);
+      }
+    }
+  });
 
   it('one sign per room on its wall, left of the wall decor; one plate per seat', () => {
     const layout = layoutOffice(ROSTER, 2);

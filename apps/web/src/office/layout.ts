@@ -110,6 +110,11 @@ export function isService(p: Pick<Placeable, 'kind'>): boolean {
   return p.kind === 'worker';
 }
 
+/** The room a participant is shown in: plain bots are in Services, whatever the data says. */
+export function effectiveRoom(p: Pick<Placeable, 'room' | 'kind'>): string {
+  return isService(p) ? SERVICES_ROOM : p.room;
+}
+
 export interface RoomPlan {
   id: string;
   agentIds: string[];
@@ -122,7 +127,7 @@ export interface RoomPlan {
 export function planRooms(agents: readonly Placeable[]): RoomPlan[] {
   const byRoom = new Map<string, string[]>();
   for (const a of agents) {
-    const room = isService(a) ? SERVICES_ROOM : a.room;
+    const room = effectiveRoom(a);
     const list = byRoom.get(room) ?? [];
     list.push(a.id);
     byRoom.set(room, list);

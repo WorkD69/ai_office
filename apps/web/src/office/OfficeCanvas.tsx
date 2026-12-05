@@ -218,6 +218,12 @@ export function OfficeCanvas({
               cssPerArt={configured.cssPerArt}
               agents={agents}
               labels={labels}
+              onSelect={onSelect}
+              onHover={(id, e) => {
+                const rect = canvasRef.current?.getBoundingClientRect();
+                if (!id || !e || !rect) return setHover(null);
+                setHover({ id, x: e.clientX - rect.left, y: e.clientY - rect.top });
+              }}
             />
           )}
           {hover && hoveredAgent && (
