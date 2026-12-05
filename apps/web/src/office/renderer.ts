@@ -4,7 +4,6 @@ import { renderBackground } from './background';
 import { animationKey, type ServiceState } from './agentView';
 import { assignLooks } from './characters';
 import {
-  drawActivityBubble,
   drawBadge,
   drawDesk,
   drawRack,
@@ -119,14 +118,9 @@ export class OfficeRenderer {
       const desk = layout.seats.get(frame.selectedId);
       const agent = byId.get(frame.selectedId);
       if (desk && agent) {
+        // Only the outline: what the agent is doing is in its card (Hermes' text under
+        // «подробнее»), so nothing in the canvas can hide a DOM plate.
         drawSelection(ctx, desk, INK.accent, still ? 0 : t, true);
-        drawActivityBubble(
-          ctx,
-          layout,
-          desk,
-          `${agent.name}: ${agent.activity ?? labels.status(agent.status)}`,
-          this.u,
-        );
       }
     }
     return true;

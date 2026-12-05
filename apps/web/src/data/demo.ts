@@ -36,6 +36,18 @@ interface CronSpec {
   enabled?: boolean;
 }
 
+/** Owner-written card text in both demo languages (visitors read English, `?lang=ru` Russian). */
+interface Text {
+  en: string;
+  ru: string;
+}
+
+interface CounterSpec {
+  label: Text;
+  value: number;
+  period?: 'day' | 'week';
+}
+
 interface AgentSpec {
   id: string;
   name: string;
@@ -52,6 +64,13 @@ interface AgentSpec {
   /** A plain bot whose systemd unit has failed: down for the whole demo, with that reason. */
   failedUnit?: string;
   cron?: CronSpec[];
+  /** Card fields (stage 1: the collector's manual config). Left out on purpose for one agent. */
+  summary?: Text;
+  /** Synthetic Telegram username for the «Открыть чат» button. */
+  chat?: string;
+  counters?: CounterSpec[];
+  /** Model calls on the six days before today, for the week usage. */
+  callsEarlierThisWeek?: number;
 }
 
 const ROSTER: AgentSpec[] = [
@@ -74,6 +93,16 @@ const ROSTER: AgentSpec[] = [
       'Approve: run a Python snippet in the sandbox',
       'Approve: save a new skill "weekly-review"',
     ],
+    summary: {
+      en: 'Single entry point: takes tasks in Telegram and hands them out',
+      ru: 'Главный вход: принимает задачи в Telegram и раздаёт их',
+    },
+    chat: 'example_office_coordinator_bot',
+    counters: [
+      { label: { en: 'Tasks handled', ru: 'Задач разобрано' }, value: 14, period: 'day' },
+      { label: { en: 'Skills saved', ru: 'Навыков сохранено' }, value: 3, period: 'week' },
+    ],
+    callsEarlierThisWeek: 410,
   },
   {
     id: 'opportunity-hunter',
@@ -113,6 +142,17 @@ const ROSTER: AgentSpec[] = [
       },
       { id: 'digest', name: 'daily digest', times: [[22, 0]], lastStatus: 'ok' },
     ],
+    summary: {
+      en: 'Finds internships and contests, checks deadlines, three scans a day',
+      ru: 'Ищет стажировки и конкурсы, проверяет дедлайны, три прохода в день',
+    },
+    chat: 'example_opportunity_hunter_bot',
+    counters: [
+      { label: { en: 'Vacancies found', ru: 'Найдено вакансий' }, value: 12, period: 'week' },
+      { label: { en: 'Deadlines checked', ru: 'Дедлайнов проверено' }, value: 37, period: 'week' },
+      { label: { en: 'Digests sent', ru: 'Дайджестов' }, value: 1, period: 'day' },
+    ],
+    callsEarlierThisWeek: 260,
   },
   {
     id: 'crypto-analyst',
@@ -129,6 +169,16 @@ const ROSTER: AgentSpec[] = [
       'Updating zone status: BTC 2 of 3 hit',
     ],
     external: ['Waiting on exchange API rate limit'],
+    summary: {
+      en: 'Turns analysts’ posts into entry zones and watches the price',
+      ru: 'Превращает посты аналитиков в зоны входа и следит за ценой',
+    },
+    chat: 'example_crypto_analyst_bot',
+    counters: [
+      { label: { en: 'Zones tracked', ru: 'Зон в работе' }, value: 6 },
+      { label: { en: 'Zones hit', ru: 'Сработало зон' }, value: 2, period: 'week' },
+    ],
+    callsEarlierThisWeek: 180,
   },
   {
     id: 'content-writer',
@@ -140,6 +190,12 @@ const ROSTER: AgentSpec[] = [
     activity: 0.3,
     work: ['Outlining a post about the week', 'Picking a cover image', 'Proofreading the draft'],
     external: ['Waiting for the image generation API'],
+    summary: {
+      en: 'Drafts channel posts from the week’s notes',
+      ru: 'Пишет черновики постов для канала по заметкам недели',
+    },
+    chat: 'example_content_writer_bot',
+    callsEarlierThisWeek: 90,
   },
   {
     id: 'community-bot',
@@ -150,6 +206,12 @@ const ROSTER: AgentSpec[] = [
     model: null,
     activity: 0.3,
     work: ['Handled a /nick command', 'Synced forum tags', 'Welcomed a new member'],
+    summary: {
+      en: 'Game community helper: nicknames and forum tags',
+      ru: 'Помощник игрового сообщества: ники и теги форума',
+    },
+    chat: 'example_community_helper_bot',
+    counters: [{ label: { en: 'Commands', ru: 'Команд' }, value: 48, period: 'day' }],
   },
   {
     id: 'news-worker',
@@ -161,6 +223,10 @@ const ROSTER: AgentSpec[] = [
     activity: 0.25,
     work: ['Fetching channel updates', 'Posting a news card'],
     failedUnit: 'news-worker',
+    summary: {
+      en: 'Collects game news from public channels',
+      ru: 'Собирает игровые новости из открытых каналов',
+    },
   },
   {
     id: 'watchdog',
@@ -175,6 +241,11 @@ const ROSTER: AgentSpec[] = [
       'Checked container restarts: none',
       'Rotated logs',
     ],
+    summary: {
+      en: 'Watches disk, memory and services; writes only when something breaks',
+      ru: 'Следит за диском, памятью и службами; пишет, только если что-то сломалось',
+    },
+    counters: [{ label: { en: 'Alerts', ru: 'Тревог' }, value: 0, period: 'week' }],
   },
   {
     id: 'archivist',
@@ -185,6 +256,11 @@ const ROSTER: AgentSpec[] = [
     model: null,
     activity: 0.15,
     work: ['Collecting today’s events', 'Writing the daily log'],
+    summary: {
+      en: 'Keeps a daily log of who did what',
+      ru: 'Ведёт дневной журнал: кто что сделал',
+    },
+    cron: [{ id: 'daily-log', name: 'daily log', times: [[23, 50]], lastStatus: 'ok' }],
   },
   {
     id: 'claude-code-1',
@@ -201,6 +277,10 @@ const ROSTER: AgentSpec[] = [
       'Fixing a flaky test',
     ],
     waitingYou: ['Approve: git push to a feature branch'],
+    summary: {
+      en: 'Coding agent on the laptop',
+      ru: 'Агент-разработчик на ноутбуке',
+    },
   },
   {
     id: 'claude-code-2',
@@ -271,6 +351,8 @@ export interface DemoOptions {
   seed?: number;
   /** Start with one agent per status on screen (for screenshots: `?demo&showcase`). */
   showcase?: boolean;
+  /** Language of the owner-written card text (descriptions, counter labels). */
+  lang?: 'en' | 'ru';
   /** Simulate a dead collector: frozen, old snapshot and `collectorOnline=false` (`?demo&stale`). */
   stale?: boolean;
 }
@@ -280,7 +362,7 @@ export const STALE_DEMO_AGE_MS = 7 * 60_000;
 
 export function createDemoOffice(
   startMs: number,
-  { seed = 7, showcase = false, stale = false }: DemoOptions = {},
+  { seed = 7, showcase = false, stale = false, lang = 'en' }: DemoOptions = {},
 ): DemoOffice {
   const rand = mulberry32(seed);
   const pickOne = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)] as T;
@@ -364,6 +446,17 @@ export function createDemoOffice(
     rt.usage.outputTokens += calls * (250 + Math.floor(rand() * 700));
   }
 
+  /** Today plus a fixed, plausible amount for the six days before (same token mix as today). */
+  function weekUsage(spec: AgentSpec, rt: Runtime): Runtime['usage'] {
+    const calls = spec.callsEarlierThisWeek ?? 0;
+    return {
+      apiCalls: rt.usage.apiCalls + calls,
+      inputTokens: rt.usage.inputTokens + calls * 15_000,
+      outputTokens: rt.usage.outputTokens + calls * 600,
+      cacheReadTokens: rt.usage.cacheReadTokens + calls * 13_000,
+    };
+  }
+
   function snapshot(now: number): Snapshot {
     const agents: Agent[] = ROSTER.map((spec) => {
       const rt = runtime.get(spec.id) as Runtime;
@@ -378,7 +471,7 @@ export function createDemoOffice(
         lastActivityAt: iso(rt.since),
         model: spec.model,
         usageToday: spec.kind === 'llm' ? { ...rt.usage } : null,
-        usageWeek: null,
+        usageWeek: spec.kind === 'llm' ? weekUsage(spec, rt) : null,
         cron: (spec.cron ?? []).map((c) => ({
           id: c.id,
           name: c.name,
@@ -390,10 +483,15 @@ export function createDemoOffice(
           lastRunAt: iso(occurrence(now, c.times, -1)),
           lastStatus: c.lastStatus,
         })),
-        // Card fields (description, chat link, own numbers) are filled in with the v2 card.
-        summary: null,
-        chatUrl: null,
-        counters: [],
+        // Card fields as the owner wrote them in the collector config; Claude Code #2 has none,
+        // so the demo also shows a sparse card.
+        summary: spec.summary?.[lang] ?? null,
+        chatUrl: spec.chat ? `https://t.me/${spec.chat}` : null,
+        counters: (spec.counters ?? []).map((c) => ({
+          label: c.label[lang],
+          value: c.value,
+          ...(c.period ? { period: c.period } : {}),
+        })),
         hasPassport: false,
         project: null,
         // Demo lines are free text in English, like Hermes' own activity descriptions; only the

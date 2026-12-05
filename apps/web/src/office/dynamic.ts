@@ -7,8 +7,7 @@ import type { AgentStatus } from '@ai-office/protocol';
 import { agentView, serviceView } from './agentView';
 import type { SceneArt } from './art';
 import { BUBBLE_W } from './badges';
-import { TILE, type Desk, type OfficeLayout, type Rect } from './layout';
-import { signRect } from './signs';
+import { TILE, type Desk, type Rect } from './layout';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -16,15 +15,11 @@ export interface SceneAgent {
   id: string;
   name: string;
   status: AgentStatus;
-  activity: string | null;
 }
-
-const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 
 /** Interface colours used inside the scene (tokens from styles.css). */
 export const INK = {
-  outline: '#1d1a29',
-  text: '#ece6d8',
+  /** Hover outline. */
   bubble: '#f4f1ea',
   /** --accent: focus and selection. */
   accent: '#f2b84b',
@@ -33,54 +28,6 @@ export const INK = {
 export function px(ctx: Ctx, colour: string, x: number, y: number, w: number, h: number): void {
   ctx.fillStyle = colour;
   ctx.fillRect(x, y, w, h);
-}
-
-export function text(
-  ctx: Ctx,
-  value: string,
-  x: number,
-  y: number,
-  opts: {
-    size?: number;
-    colour?: string;
-    weight?: number;
-    align?: CanvasTextAlign;
-    maxWidth?: number;
-  } = {},
-): void {
-  const { size = 6, colour = INK.text, weight = 700, align = 'left', maxWidth } = opts;
-  ctx.font = `${weight} ${size}px ${FONT}`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = colour;
-  ctx.fillText(maxWidth ? ellipsize(ctx, value, maxWidth) : value, x, y);
-}
-
-const widths = new Map<string, number>();
-
-/** `measureText` width, cached per font and text (labels repeat every redraw). */
-export function textWidth(ctx: Ctx, value: string): number {
-  const key = `${ctx.font}
-${value}`;
-  let w = widths.get(key);
-  if (w === undefined) {
-    if (widths.size > 4000) widths.clear();
-    w = ctx.measureText(value).width;
-    widths.set(key, w);
-  }
-  return w;
-}
-
-export function ellipsize(ctx: Ctx, value: string, maxWidth: number): string {
-  if (textWidth(ctx, value) <= maxWidth) return value;
-  let lo = 0;
-  let hi = value.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    if (textWidth(ctx, `${value.slice(0, mid)}…`) <= maxWidth) lo = mid;
-    else hi = mid - 1;
-  }
-  return `${value.slice(0, lo)}…`;
 }
 
 // ---------------------------------------------------------------- desks & people
@@ -190,76 +137,4 @@ export function drawSelection(
     ctx.fillRect(dx > 0 ? cx : cx - len + 1, dy > 0 ? cy : cy - th + 1, len, th);
     ctx.fillRect(dx > 0 ? cx : cx - th + 1, dy > 0 ? cy : cy - len + 1, th, len);
   }
-}
-
-/** Speech bubble with the selected agent's activity, kept inside the office bounds. */
-export function drawActivityBubble(
-  ctx: Ctx,
-  layout: OfficeLayout,
-  desk: Desk,
-  value: string,
-  u: number,
-): void {
-  const size = 12 * u;
-  const line = 16 * u;
-  const pad = 8 * u;
-  ctx.font = `600 ${size}px ${FONT}`;
-  const maxW = Math.min(260 * u, layout.width - 4);
-  const lines = wrap(ctx, value, maxW - 2 * pad).slice(0, 3);
-  const w = Math.min(maxW, Math.ceil(Math.max(...lines.map((l) => textWidth(ctx, l))) + 2 * pad));
-  const h = lines.length * line + pad;
-  const anchorX = desk.x + Math.floor(desk.w / 2);
-  const bx = Math.max(2, Math.min(layout.width - w - 2, Math.round(anchorX - w / 2)));
-  // Try above and below the desk; keep the spot that hides the fewest neighbours and signs.
-  const above = { x: bx, y: desk.y - h - 2, w, h };
-  const belowRect = { x: bx, y: desk.y + desk.h + 1, w, h };
-  const below = bubbleCost(layout, belowRect, desk) < bubbleCost(layout, above, desk);
-  const by = below ? belowRect.y : above.y;
-  px(ctx, INK.outline, bx - 1, by - 1, w + 2, h + 2);
-  px(ctx, INK.bubble, bx, by, w, h);
-  const tailX = Math.max(bx + 3, Math.min(bx + w - 6, anchorX - 1));
-  if (below) {
-    px(ctx, INK.outline, tailX, by - 3, 3, 2);
-    px(ctx, INK.bubble, tailX + 1, by - 2, 1, 2);
-  } else {
-    px(ctx, INK.outline, tailX, by + h + 1, 3, 2);
-    px(ctx, INK.bubble, tailX + 1, by + h, 1, 2);
-  }
-  lines.forEach((text_, i) =>
-    text(ctx, text_, bx + pad, by + pad / 2 + line / 2 + i * line, {
-      size,
-      weight: 600,
-      colour: INK.outline,
-    }),
-  );
-}
-
-function overlaps(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
-function bubbleCost(layout: OfficeLayout, r: Rect, own: Desk): number {
-  if (r.y < 1 || r.y + r.h > layout.height - 1) return 1000;
-  let cost = 0;
-  for (const room of layout.rooms) {
-    if (overlaps(r, signRect(room))) cost += 2;
-    for (const d of room.desks) if (d !== own && overlaps(r, d)) cost += 3;
-  }
-  return cost;
-}
-
-function wrap(ctx: Ctx, value: string, maxWidth: number): string[] {
-  const words = value.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (textWidth(ctx, candidate) <= maxWidth || !line) line = candidate;
-    else {
-      lines.push(line);
-      line = word;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.map((l) => ellipsize(ctx, l, maxWidth));
 }
