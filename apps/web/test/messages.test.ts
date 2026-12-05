@@ -148,6 +148,7 @@ function agentWith(over: Partial<Agent>): Agent {
     lastActivityAt: null,
     model: null,
     usageToday: null,
+    usageWeek: null,
     cron: [],
     summary: null,
     chatUrl: null,

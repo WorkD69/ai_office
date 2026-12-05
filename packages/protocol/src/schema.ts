@@ -54,6 +54,30 @@ export type Usage = z.infer<typeof Usage>;
 export const CHAT_URL_PATTERN =
   /^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}(\?start=[A-Za-z0-9_-]{1,64})?$/;
 
+/**
+ * Code points that may not appear in plain text the owner wrote (e.g. `Agent.summary`): C0/C1
+ * controls (newlines included: one line only), zero-width and bidi controls, the BOM. The
+ * collector rejects them in its config; mirrored by `ai_office_collector.sanitize`, both sides
+ * check the shared `test/fixtures/plain-text.json`.
+ */
+const FORBIDDEN_TEXT: ReadonlyArray<readonly [number, number]> = [
+  [0x00, 0x1f],
+  [0x7f, 0x9f],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2066, 0x2069],
+  [0xfeff, 0xfeff],
+];
+
+/** True if `text` has no control, zero-width or bidi characters (see {@link FORBIDDEN_TEXT}). */
+export function isPlainText(text: string): boolean {
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (FORBIDDEN_TEXT.some(([lo, hi]) => code >= lo && code <= hi)) return false;
+  }
+  return true;
+}
+
 /** An agent's own number, e.g. "vacancies found this week". */
 export const AgentCounter = z.object({
   label: z.string().min(1).max(40),
@@ -152,11 +176,21 @@ export const Agent = z.object({
   model: z.string().max(60).nullable(),
   /** Usage since local midnight (collector timezone). */
   usageToday: Usage.nullable(),
+  /**
+   * Usage over the last 7 local days (today and the 6 before, collector timezone), same counting
+   * as `usageToday`. Optional: an older collector omits it, the card then shows the day only.
+   */
+  usageWeek: Usage.nullable().default(null),
   cron: z.array(CronJob).max(50),
   // Optional v2 fields: filled from the collector's manual config now, from passports later.
   // A collector that omits them gets the empty value, so parsed agents always have them.
-  /** One line on what the agent is for, e.g. "finds internships, once a day". */
-  summary: z.string().max(120).nullable().default(null),
+  /** One line of plain text on what the agent is for, e.g. "finds internships, once a day". */
+  summary: z
+    .string()
+    .max(120)
+    .refine(isPlainText, { message: 'summary must be one line of plain text' })
+    .nullable()
+    .default(null),
   /** Telegram chat with the agent. Only https://t.me/<username>, see {@link CHAT_URL_PATTERN}. */
   chatUrl: z.string().max(200).regex(CHAT_URL_PATTERN).nullable().default(null),
   counters: z.array(AgentCounter).max(3).default([]),

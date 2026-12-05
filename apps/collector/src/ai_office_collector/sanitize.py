@@ -20,6 +20,12 @@ REDACTED = "[redacted]"
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 _WHITESPACE = re.compile(r"\s+")
 
+
+def is_plain_text(text: str) -> bool:
+    """No control, zero-width or bidi characters: ``isPlainText`` in the protocol schema.ts."""
+    return _CONTROL.search(text) is None
+
+
 # Names of fields whose value is a secret, as in `api_key=...`, `access_token: ...`.
 _SECRET_KEY = (
     r"(?:[\w-]*?(?:token|secret|api[_-]?key|apikey|passw(?:or)?d|pwd|credentials?)"

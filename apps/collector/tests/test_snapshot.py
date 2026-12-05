@@ -50,6 +50,14 @@ def populate(hermes) -> None:
         cache_read_tokens=1,
         last_seen=ts(NOW - minutes(60 * 30)),
     )
+    hermes.usage(  # older than the week window
+        "default",
+        api_call_count=1000,
+        input_tokens=1,
+        output_tokens=1,
+        cache_read_tokens=1,
+        last_seen=ts(NOW - minutes(60 * 24 * 8)),
+    )
     hermes.session(
         "hunter",
         source="telegram",
@@ -119,6 +127,8 @@ def test_snapshot_matches_golden(hermes, tmp_path):
     by_id = {a["id"]: a for a in snap["agents"]}
     assert by_id["coordinator"]["status"] == "working"  # tool session excluded
     assert by_id["coordinator"]["usageToday"]["apiCalls"] == 12
+    assert by_id["coordinator"]["usageWeek"]["apiCalls"] == 12 + 99
+    assert by_id["signals"]["usageWeek"] is None  # bots spend no model quota
     assert by_id["hunter"]["status"] == "idle"
     assert by_id["hunter"]["cron"][0]["lastStatus"] == "error"
     assert by_id["signals"]["status"] == "error"

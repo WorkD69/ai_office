@@ -43,7 +43,7 @@ that reads Hermes data cannot reach the internet.
 ## What leaves the server
 
 Only the fields of the protocol `Snapshot` (`packages/protocol/src/schema.ts`): agent status, a
-short activity line, the status reason as a code (unit/platform names and states as params), timestamps, model name, today's token counters, cron job names/schedules/last
+short activity line, the status reason as a code (unit/platform names and states as params), timestamps, model name, today's and the week's token counters, cron job names/schedules/last
 result, host RAM/disk/load, service up/down and quota percentages, plus what the owner wrote in
 the config for each agent (`summary`, `chat_url`, `project`).
 **Never read or sent**: message texts, prompts, session titles, cron job prompts or scripts, chat/user
@@ -81,6 +81,8 @@ from the Hermes API event stream in the control phase.
 
 Usage today (full mode only) = rows of `session_model_usage` whose `last_seen` is after local midnight. A session
 spanning midnight is counted fully in the new day — good enough for a quota-oriented meter.
+Usage for the week (agent card) = the same rows after local midnight six days earlier (today plus the 6 days
+before it), summed in the same pass.
 
 ## Full mode: why the exporter reads a private copy of `state.db`
 

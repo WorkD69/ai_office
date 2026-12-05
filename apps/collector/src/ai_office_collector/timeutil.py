@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 
 
 def parse_ts(value: object) -> datetime | None:
@@ -45,3 +45,19 @@ def local_midnight(now: datetime, tz: tzinfo | None) -> datetime:
     """Start of the current day in ``tz`` (system local time when None), as UTC."""
     local = now.astimezone(tz) if tz is not None else now.astimezone()
     return local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
+
+
+#: The card's "week" is today plus this many local days before it.
+WEEK_DAYS_BEFORE = 6
+
+
+def local_week_start(now: datetime, tz: tzinfo | None) -> datetime:
+    """Local midnight six days before today in ``tz`` (system local time when None), as UTC.
+
+    Counted in local calendar days, so a daylight-saving change inside the week still starts
+    it at 00:00 local time.
+    """
+    local = now.astimezone(tz) if tz is not None else now.astimezone()
+    day = (local - timedelta(days=WEEK_DAYS_BEFORE)).date()
+    start = datetime(day.year, day.month, day.day, tzinfo=local.tzinfo)
+    return start.astimezone(UTC)

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
-from ai_office_collector.sanitize import clean_text, slug, utf16_len
+from ai_office_collector.sanitize import clean_text, is_plain_text, slug, utf16_len
 
 
 @pytest.mark.parametrize(
@@ -48,3 +51,30 @@ def test_clean_text_clamps_in_utf16_units_like_zod():
     assert out == emoji * 5 + "…"
     assert utf16_len(out) == 11
     assert clean_text(emoji * 5, 10) == emoji * 5
+
+
+PLAIN_TEXT = json.loads(
+    (
+        Path(__file__).resolve().parents[3]
+        / "packages"
+        / "protocol"
+        / "test"
+        / "fixtures"
+        / "plain-text.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("text", PLAIN_TEXT["valid"])
+def test_plain_text_matches_zod_valid(text):
+    assert is_plain_text(text)
+
+
+@pytest.mark.parametrize("text", PLAIN_TEXT["invalid"])
+def test_plain_text_matches_zod_invalid(text):
+    assert not is_plain_text(text)
+
+
+@pytest.mark.parametrize("text", PLAIN_TEXT["invalid"])
+def test_clean_text_output_is_always_plain_text(text):
+    assert is_plain_text(clean_text(text, 120) or "")

@@ -12,7 +12,7 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .protocol import CHAT_URL_RE
-from .sanitize import clean_text, utf16_len
+from .sanitize import clean_text, is_plain_text, utf16_len
 
 AGENT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 ROOM_RE = re.compile(r"^[a-z0-9-]{1,32}$")
@@ -217,10 +217,21 @@ def _parse_agent(item: dict[str, Any], where: str) -> AgentConfig:
         room=room,
         kind=kind,
         source=source,
-        summary=_optional_text(item, "summary", where, 120),
+        summary=_description(item, where),
         chat_url=chat_url,
         project=_optional_text(item, "project", where, 48),
     )
+
+
+def _description(item: dict[str, Any], where: str) -> str | None:
+    """``summary``: one line of plain text. Line breaks in TOML collapse into spaces; bidi,
+    zero-width and other control characters are an error, never silently removed."""
+    value = item.get("summary")
+    if isinstance(value, str) and not is_plain_text(" ".join(value.split())):
+        raise ConfigError(
+            f"{where}.summary must be plain text (no control, zero-width or bidi characters)"
+        )
+    return _optional_text(item, "summary", where, 120)
 
 
 def _optional_text(item: dict[str, Any], key: str, where: str, limit: int) -> str | None:

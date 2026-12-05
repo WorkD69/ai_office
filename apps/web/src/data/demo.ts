@@ -378,6 +378,7 @@ export function createDemoOffice(
         lastActivityAt: iso(rt.since),
         model: spec.model,
         usageToday: spec.kind === 'llm' ? { ...rt.usage } : null,
+        usageWeek: null,
         cron: (spec.cron ?? []).map((c) => ({
           id: c.id,
           name: c.name,

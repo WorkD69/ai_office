@@ -66,9 +66,10 @@ the real deployment:
 Feed events and "needs you" items carry a `code` and `params` (agent name, status, job name,
 outcome), never ready-made sentences; the web app renders them with i18n (`apps/web/src/lib/messages.ts`):
 Russian for the owner in live mode, English in the public demo, `?lang=` overrides. Snapshots carry
-`quotas[]` (up to four) and optional agent card fields (`summary`, `chatUrl` limited to
-`https://t.me/<username>`, `counters`, `hasPassport`, `project`); in stage 1 the collector fills
-`summary`, `chatUrl` and `project` from its manual config. The collector's own reason for a status
+`quotas[]` (up to four) and optional agent card fields (`usageWeek`, `summary` as one line of
+plain text, `chatUrl` limited to `https://t.me/<username>`, `counters`, `hasPassport`, `project`);
+in stage 1 the collector fills `summary`, `chatUrl` and `project` from its manual config (and
+rejects a bad link or description there), `usageWeek` from the same usage rows as `usageToday`. The collector's own reason for a status
 (gateway down, unit failed, ...) is the optional `reason` (`ReasonCode` plus short params), and
 `status` feed events and inbox items repeat it in their params (`reason` = code); `activity` is only
 Hermes' own text and is shown untranslated.

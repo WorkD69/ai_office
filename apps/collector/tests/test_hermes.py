@@ -1,6 +1,12 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+
 from ai_office_collector.hermes import StateDb, read_cron_jobs, read_gateway
+from ai_office_collector.timeutil import local_midnight, local_week_start
 from conftest import NOW, minutes, ts
 
 
@@ -91,6 +97,39 @@ def test_usage_since_counts_only_rows_seen_after_midnight(hermes):
     )
     u = StateDb(hermes.home / "state.db").usage_since(midnight)
     assert (u.api_calls, u.input_tokens, u.output_tokens, u.cache_read_tokens) == (5, 1000, 55, 910)
+
+
+def test_usage_windows_sum_day_and_week_in_one_pass(hermes):
+    day = NOW.replace(hour=0)
+    week = day - timedelta(days=6)
+    for calls, seen in ((1, day + minutes(5)), (10, day - minutes(5)), (100, week - minutes(5))):
+        hermes.usage(
+            "default",
+            api_call_count=calls,
+            input_tokens=calls,
+            output_tokens=0,
+            cache_read_tokens=0,
+            last_seen=ts(seen),
+        )
+    today, last_week = StateDb(hermes.home / "state.db").usage_windows(day, week)
+    assert (today.api_calls, last_week.api_calls) == (1, 11)
+    assert last_week.input_tokens == 11
+
+
+def test_week_starts_at_local_midnight_six_days_back():
+    assert local_week_start(NOW, UTC) == datetime(2026, 11, 13, tzinfo=UTC)
+    assert local_week_start(NOW, UTC) == local_midnight(NOW, UTC) - timedelta(days=6)
+
+
+def test_week_start_follows_local_days_across_a_dst_change():
+    try:
+        berlin = ZoneInfo("Europe/Berlin")
+    except Exception:  # no tz database (Windows without tzdata)
+        pytest.skip("tzdata not installed")
+    # Summer time ended on 2026-10-25: the week still starts at local midnight.
+    now = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
+    start = local_week_start(now, berlin).astimezone(berlin)
+    assert (start.year, start.month, start.day, start.hour, start.minute) == (2026, 10, 22, 0, 0)
 
 
 def test_read_cron_jobs_maps_fields_and_never_reads_prompts(hermes):

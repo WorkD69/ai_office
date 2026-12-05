@@ -24,6 +24,7 @@ function agent(over: Partial<Agent> = {}): Agent {
     lastActivityAt: null,
     model: 'gpt-6-luna',
     usageToday: null,
+    usageWeek: null,
     cron: [],
     summary: null,
     chatUrl: null,
@@ -64,11 +65,13 @@ describe('Snapshot schema', () => {
 
   it('fills the optional agent fields with empty values when the collector omits them', () => {
     const bare: Record<string, unknown> = { ...agent() };
-    for (const key of ['summary', 'chatUrl', 'counters', 'hasPassport', 'project', 'reason']) {
+    const optional = ['usageWeek', 'summary', 'chatUrl', 'counters', 'hasPassport', 'project'];
+    for (const key of [...optional, 'reason']) {
       delete bare[key];
     }
     const parsed = Snapshot.parse({ ...snap([]), agents: [bare] });
     expect(parsed.agents[0]).toMatchObject({
+      usageWeek: null,
       summary: null,
       chatUrl: null,
       counters: [],
@@ -112,6 +115,25 @@ describe('Snapshot schema', () => {
     expect(ok('https://evil.example/t.me/x_bot')).toBe(false);
     expect(ok('https://user@t.me/example_office_bot')).toBe(false);
     expect(ok('javascript:alert(1)')).toBe(false);
+    expect(ok('https://t.me@evil.example/example_office_bot')).toBe(false);
+    expect(ok(`https://t.me/example_office_bot?start=${'s'.repeat(65)}`)).toBe(false);
+  });
+
+  it('accepts a description only as one line of plain text', () => {
+    const ok = (summary: string) => Snapshot.safeParse(snap([agent({ summary })])).success;
+    expect(ok('Looks for internships, once a day')).toBe(true);
+    expect(ok('<script>alert(1)</script>')).toBe(true); // shown as text, never as markup
+    expect(ok('two\nlines')).toBe(false);
+    expect(ok('hidden \u202Eoverride')).toBe(false);
+  });
+
+  it('carries the week usage next to the day usage', () => {
+    const usage = { apiCalls: 3, inputTokens: 10, outputTokens: 2, cacheReadTokens: 0 };
+    const parsed = Snapshot.parse(snap([agent({ usageToday: usage, usageWeek: usage })]));
+    expect(parsed.agents[0]?.usageWeek).toEqual(usage);
+    expect(
+      Snapshot.safeParse(snap([agent({ usageWeek: { ...usage, apiCalls: -1 } })])).success,
+    ).toBe(false);
   });
 
   it('limits summary, project and counters', () => {
