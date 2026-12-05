@@ -1006,10 +1006,12 @@ span.feed__text {
 }
 
 /* Phone: a bottom sheet inside .phone, so it sits right above the tabs (which pad the home-bar
-   area) and never covers the header. Height by content, at most 85 % of the area. */
+   area) and never covers the header. Height by content, at most 85 % of the area. The backdrop
+   covers the whole screen down to the tabs (header and banners too): a tap there closes the
+   sheet, the tabs stay usable. */
 .sheet-backdrop {
-  position: absolute;
-  inset: 0;
+  position: fixed;
+  inset: 0 0 calc(var(--phone-tabs-h) + var(--safe-bottom));
   z-index: 9;
   background: var(--shadow);
   animation: fade-in 200ms ease-out backwards;
@@ -1156,6 +1158,12 @@ span.feed__text {
 }
 
 .card-summary {
+  /* At most two lines so «Открыть чат» stays in view; the full text is under «подробнее». */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   margin: 12px 0 0;
 }
 

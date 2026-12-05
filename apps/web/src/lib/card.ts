@@ -141,11 +141,12 @@ export function hermesText(agent: Pick<Agent, 'activity' | 'status'>): string | 
 }
 
 /**
- * «Подробнее»: Hermes' own text, model, token breakdown, the raw reason, role, last activity and
+ * «Подробнее»: the full description (clamped to two lines above), Hermes' own text, model, token breakdown, the raw reason, role, last activity and
  * the scheduled jobs. Hidden when none of them is there.
  */
 export function hasDetails(agent: Agent): boolean {
   return Boolean(
+    agent.summary?.trim() ||
     hermesText(agent) ||
     agent.model ||
     agent.usageToday ||

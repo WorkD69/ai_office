@@ -115,6 +115,7 @@ export const en = {
   'card.period.day': 'today',
   'card.period.week': 'this week',
   'card.more': 'Details',
+  'card.summary': 'Description',
   'card.activity': 'Hermes says',
   'card.model': 'Model',
   'card.reason': 'Technical reason',

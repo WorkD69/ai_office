@@ -13,7 +13,13 @@ import {
   safeChatUrl,
   statusLine,
 } from '../src/lib/card';
-import { sheetOffset, SWIPE_CLOSE_PX, swipeCloses } from '../src/lib/sheet';
+import {
+  releaseAction,
+  sheetOffset,
+  SWIPE_CLOSE_PX,
+  swipeCloses,
+  trapFocusIndex,
+} from '../src/lib/sheet';
 
 function agent(over: Partial<Agent> = {}): Agent {
   return {
@@ -228,5 +234,33 @@ describe('demo cards', () => {
   it('speaks English to visitors by default', () => {
     const agents = createDemoOffice(START).tick(START).snapshot?.agents;
     expect(agents?.find((a) => a.id === 'opportunity-hunter')?.summary).toMatch(/^Finds/);
+  });
+});
+
+describe('bottom sheet release and focus', () => {
+  it('closes only on a real release, never on pointercancel', () => {
+    expect(releaseAction('up', 90, 300)).toBe('close');
+    expect(releaseAction('cancel', 90, 300)).toBe('snap-back');
+    expect(releaseAction('cancel', 40, 50)).toBe('snap-back');
+    expect(releaseAction('up', 10, 300)).toBe('snap-back');
+  });
+
+  it('keeps Tab inside the sheet in both directions', () => {
+    expect(trapFocusIndex(4, 3, false)).toBe(0); // last -> first
+    expect(trapFocusIndex(4, 0, true)).toBe(3); // first -> last (Shift+Tab)
+    expect(trapFocusIndex(4, 1, false)).toBe(-1); // inside: the browser moves on
+    expect(trapFocusIndex(4, -1, false)).toBe(0); // focus got outside: back in
+    expect(trapFocusIndex(4, -1, true)).toBe(3);
+    expect(trapFocusIndex(0, -1, false)).toBe(-1);
+  });
+});
+
+describe('long descriptions', () => {
+  it('keep the full text in «подробнее» (the head clamps it to two lines)', () => {
+    expect(cardSections(agent({ summary: 'x'.repeat(110) }))).toEqual([
+      'head',
+      'summary',
+      'details',
+    ]);
   });
 });

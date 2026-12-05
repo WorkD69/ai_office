@@ -167,6 +167,12 @@ function Details({ agent, now }: { agent: Agent; now: number }) {
     <details className="card-more">
       <summary>{t('card.more')}</summary>
       <dl className="facts">
+        {agent.summary && (
+          <>
+            <dt>{t('card.summary')}</dt>
+            <dd>{agent.summary}</dd>
+          </>
+        )}
         {said && (
           <>
             <dt>{t('card.activity')}</dt>

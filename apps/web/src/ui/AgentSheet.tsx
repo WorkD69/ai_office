@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { Agent } from '@ai-office/protocol';
-import { sheetOffset, swipeCloses } from '../lib/sheet';
+import { releaseAction, sheetOffset, trapFocusIndex } from '../lib/sheet';
 import { AgentCard } from './AgentCard';
 
 interface Props {
@@ -12,6 +12,8 @@ interface Props {
 /** Slide-out time (docs/design.md, «Движение»: 160 ms, ease-in); a fallback if no transitionend. */
 const CLOSE_MS = 160;
 
+const FOCUSABLE = 'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
 function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -19,9 +21,17 @@ function reducedMotion(): boolean {
 /**
  * Phone: the agent card as a bottom sheet over the office, above the tabs. Height by content up
  * to 85 % (CSS); closes by a swipe down on the handle or the head, a tap outside, Esc or ×.
+ * While open, Tab stays inside it; on close focus goes back to whatever opened it.
  */
 export function AgentSheet({ agent, now, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  // Whatever had focus when the sheet opened (the plate, a list row) gets it back on close.
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : null,
+  );
   const [closing, setClosing] = useState(false);
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -47,7 +57,25 @@ export function AgentSheet({ agent, now, onClose }: Props) {
 
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && requestClose();
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return requestClose();
+      if (e.key !== 'Tab' || !sheetRef.current) return;
+      // Keep Tab inside the sheet: the office and the list behind the backdrop stay unreachable.
+      const items = [...sheetRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => el.getClientRects().length > 0,
+      );
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      const next = trapFocusIndex(items.length, current, e.shiftKey);
+      if (next === -1) return;
+      e.preventDefault();
+      items[next]?.focus();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [agent.id, requestClose]);
@@ -66,8 +94,10 @@ export function AgentSheet({ agent, now, onClose }: Props) {
     if (start?.id !== e.pointerId) return;
     drag.current = null;
     setDragging(false);
-    if (swipeCloses(e.clientY - start.y, e.timeStamp - start.at)) requestClose();
-    else setOffset(0);
+    const how = e.type === 'pointercancel' ? 'cancel' : 'up';
+    if (releaseAction(how, e.clientY - start.y, e.timeStamp - start.at) === 'close') {
+      requestClose();
+    } else setOffset(0);
   };
   const grip = {
     onPointerDown,
@@ -84,9 +114,10 @@ export function AgentSheet({ agent, now, onClose }: Props) {
         aria-hidden="true"
       />
       <aside
+        ref={sheetRef}
         className={`sheet${closing ? ' sheet--closing' : ''}${dragging ? ' sheet--dragging' : ''}`}
         role="dialog"
-        aria-modal="false"
+        aria-modal="true"
         aria-labelledby="card-title"
         style={closing ? undefined : offset ? { transform: `translateY(${offset}px)` } : undefined}
         onTransitionEnd={(e) => {
