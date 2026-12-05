@@ -2,6 +2,7 @@ import type { FeedEvent, Host, Quota } from '@ai-office/protocol';
 import { useI18n } from '../i18n';
 import { sortFeed } from '../lib/feed';
 import { feedText } from '../lib/messages';
+import { quotaLeft, quotaLevel } from '../lib/quota';
 import { formatRelative } from '../lib/time';
 import { Meter, RelativeTime } from './common';
 
@@ -29,22 +30,31 @@ function QuotaBlock({ quota, now }: { quota: Quota; now: number }) {
         <p className="empty">{t('quota.none')}</p>
       ) : (
         <ul className="bars">
-          {quota.windows.map((w) => (
-            <li key={w.name}>
-              <div className="bars__row">
-                <span>{w.name}</span>
-                <strong>{Math.round(w.usedPercent)}%</strong>
-              </div>
-              <Meter percent={w.usedPercent} label={`${t('quota.title')} ${w.name}`} />
-              {w.resetsAt && (
-                <span className="bars__hint">
-                  {t('quota.resets', {
-                    time: formatRelative(w.resetsAt, now, lang, t('time.justNow')) ?? '',
-                  })}
-                </span>
-              )}
-            </li>
-          ))}
+          {quota.windows.map((w) => {
+            const left = quotaLeft(w.usedPercent);
+            return (
+              <li key={w.name}>
+                <div className="bars__row">
+                  <span>{w.name}</span>
+                  <strong className={`quota__left quota__left--${quotaLevel(left)}`}>
+                    {t('quota.left', { left })}
+                  </strong>
+                </div>
+                <Meter
+                  percent={left}
+                  level={quotaLevel(left)}
+                  label={t('quota.leftLabel', { window: w.name })}
+                />
+                {w.resetsAt && (
+                  <span className="bars__hint">
+                    {t('quota.resets', {
+                      time: formatRelative(w.resetsAt, now, lang, t('time.justNow')) ?? '',
+                    })}
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <p className="bars__hint quota__updated">

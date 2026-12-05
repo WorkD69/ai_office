@@ -52,6 +52,16 @@ export function useI18n(): Translator {
   return useContext(I18nContext);
 }
 
+/** Message families with plural forms: `<base>.one`, `<base>.few`, `<base>.many`. */
+export type PluralBase = 'header.agents';
+
+/** `{count}` with the right plural form (Russian one / few / many, English one / other). */
+export function plural(tr: Translator, base: PluralBase, count: number): string {
+  const rule = new Intl.PluralRules(tr.lang).select(count);
+  const form = rule === 'one' ? 'one' : rule === 'few' ? 'few' : 'many';
+  return tr.t(`${base}.${form}`, { count });
+}
+
 /** Room ids are free-form; known ones get a translated label, unknown ones are title-cased. */
 export function roomLabel(tr: Translator, roomId: string): string {
   const key = `room.${roomId}`;

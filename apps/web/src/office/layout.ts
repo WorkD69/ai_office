@@ -297,6 +297,19 @@ export function spriteSize(id: keyof typeof FURNITURE): { w: number; h: number }
   return { w: f.w * TILE, h: f.h * TILE };
 }
 
+/**
+ * Art-pixel height from the top of the office to the bottom of the first desk row of the first
+ * room row: wall band plus one row of desks. On phones this must fit the height, so a phone on
+ * its side still shows whole rooms. A big room counts only its first desk row: otherwise one
+ * crowded room would drop a portrait phone to 1x.
+ */
+export function firstRowHeight(layout: Pick<OfficeLayout, 'rooms'>): number {
+  const first = layout.rooms[0];
+  if (!first) return 0;
+  const floor = Math.min(first.th, FLOOR_PAD_TOP + SLOT_H);
+  return (first.ty + floor) * TILE;
+}
+
 export interface Viewport {
   /** CSS pixels. */
   width: number;
@@ -355,7 +368,9 @@ export function backingFor(
 /**
  * Picks columns, room width and the integer CSS scale from the CSS size of the area (the
  * grid does not depend on the device pixel ratio), then the backing resolution.
- * - `scroll` (phones): 2 columns that fill the width; the office scrolls down, never sideways.
+ * - `scroll` (phones): 2 columns at the largest integer scale that fits the width and keeps the
+ *   first row of rooms (wall + one desk row) within the height (landscape); the office scrolls
+ *   down, never sideways (below 2 columns at 1x, a single column).
  * - `fit` (laptops): the largest scale at which the whole office fits; if that is below 2x,
  *   keep 2x and let the office scroll down.
  * The wider rooms (with a decor strip) win only when they cost no scale.
@@ -393,9 +408,17 @@ export function chooseGrid(
   });
 
   if (mode === 'scroll') {
+    // Never sideways: on a screen too narrow for 2 columns even at 1x, fall back to 1 column.
+    const fitting = options.filter((l) => l.width <= areaW);
+    const phone =
+      fitting.length > 0
+        ? fitting
+        : [ROOM_TILES, ROOM_TILES_WIDE].map((tiles) => layoutOffice(agents, 1, tiles));
     const pick = best(
-      options.map((layout) => {
-        const scale = Math.max(1, widthScale(layout));
+      phone.map((layout) => {
+        const rowH = firstRowHeight(layout);
+        const heightScale = rowH > 0 ? Math.floor(areaH / rowH) : Infinity;
+        const scale = Math.max(1, Math.min(widthScale(layout), heightScale));
         return { layout, scale, rank: [scale, layout.roomTiles] };
       }),
     ) as Choice;
