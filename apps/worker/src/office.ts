@@ -133,7 +133,7 @@ export class Office extends DurableObject<Env> {
     }
 
     ws.serializeAttachment({ ...attachment, strikes: 0, lastSeenMs: now } satisfies Attachment);
-    if (result.stateChanged) this.broadcast();
+    if (result.stateChanged || result.refreshDue) this.broadcast();
   }
 
   override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
