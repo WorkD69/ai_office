@@ -1,5 +1,6 @@
 import { useEffect, useReducer } from 'react';
 import { FEED_LIMIT, type FeedEvent, type OfficeState } from '@ai-office/protocol';
+import { useI18n } from '../i18n';
 import { getTelegram } from '../telegram';
 import { createDemoOffice, DEMO_TICK_MS } from './demo';
 import { connectLive, type Connection } from './live';
@@ -44,6 +45,7 @@ export function detectMode(search: string, initData: string | null): ModeChoice 
 export function useOffice(): OfficeView {
   const choice = detectMode(window.location.search, getTelegram()?.initData ?? null);
   const initData = choice.mode === 'live' ? choice.initData : null;
+  const { lang } = useI18n();
   const [view, dispatch] = useReducer(reducer, {
     mode: choice.mode,
     connection: choice.mode === 'demo' ? 'demo' : 'connecting',
@@ -57,6 +59,7 @@ export function useOffice(): OfficeView {
       const demo = createDemoOffice(Date.now(), {
         showcase: params.has('showcase'),
         stale: params.has('stale'),
+        lang,
       });
       dispatch({ type: 'state', state: demo.tick(Date.now()) });
       const id = setInterval(
@@ -70,7 +73,7 @@ export function useOffice(): OfficeView {
       onEvent: (event) => dispatch({ type: 'event', event }),
       onConnection: (connection) => dispatch({ type: 'connection', connection }),
     });
-  }, [initData]);
+  }, [initData, lang]);
 
   return view;
 }

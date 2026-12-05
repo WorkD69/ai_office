@@ -11,7 +11,8 @@ is-active`` results. The exporter then reads this projection with
 Optionally (``session_source`` in the config) the projection also reads each profile's
 ``state.db`` through a private copy, never writing to Hermes, and writes only derived
 fields per agent to ``sessions/<agent id>.json``: whether the latest session is open, when
-it was last active, a sanitised activity line, the model and today's token counters.
+it was last active, a sanitised activity line, the model and today's and the week's token
+counters.
 Message texts, prompts and titles are never read. Without it, isolated mode shows no
 ``working`` status and no token usage. See ``apps/collector/DEPLOY.md``.
 """
@@ -32,7 +33,7 @@ from .protocol import PLATFORM_STATES
 from .sanitize import clean_text
 from .snapshot import write_atomic
 from .status import SessionView
-from .timeutil import iso, local_midnight, parse_ts
+from .timeutil import iso, local_midnight, local_week_start, parse_ts
 
 GATEWAY_CREDENTIAL = "gateway"
 MAX_INPUT_BYTES = 1024 * 1024
@@ -75,7 +76,8 @@ def project_sessions(config: Config, output: Path, now: datetime | None = None) 
     s = config.settings
     assert s.session_source is not None
     now = now or datetime.now(UTC)
-    midnight = local_midnight(now, resolve_timezone(s.timezone))
+    tz = resolve_timezone(s.timezone)
+    windows = (local_midnight(now, tz), local_week_start(now, tz))
     for agent in config.agents:
         src = agent.source
         if not isinstance(src, HermesSource):
@@ -86,10 +88,16 @@ def project_sessions(config: Config, output: Path, now: datetime | None = None) 
             write_atomic(target, {"available": False, "observedAt": iso(now)})
             continue
         try:
-            session, usage = db.latest_session(src.exclude_sources), db.usage_since(midnight)
+            session, (usage, week) = (
+                db.latest_session(src.exclude_sources),
+                db.usage_windows(*windows),
+            )
         except sqlite3.DatabaseError:
             db.invalidate()  # a copy taken mid-checkpoint can be torn; retry once
-            session, usage = db.latest_session(src.exclude_sources), db.usage_since(midnight)
+            session, (usage, week) = (
+                db.latest_session(src.exclude_sources),
+                db.usage_windows(*windows),
+            )
         write_atomic(
             target,
             {
@@ -97,6 +105,7 @@ def project_sessions(config: Config, output: Path, now: datetime | None = None) 
                 "observedAt": iso(now),
                 "latest": session_to_json(session),
                 "usage": usage.to_json(),
+                "usageWeek": week.to_json(),
             },
         )
 

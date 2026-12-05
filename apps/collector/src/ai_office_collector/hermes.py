@@ -190,11 +190,15 @@ class StateDb:
         Approximation: ``session_model_usage`` aggregates per session and model, so a
         session that started before midnight is counted entirely in today's numbers.
         """
-        totals = [0, 0, 0, 0]
+        return self.usage_windows(since)[0]
+
+    def usage_windows(self, *starts: datetime) -> tuple[UsageToday, ...]:
+        """``usage_since`` for each start (e.g. today and the week), in one pass over the table."""
+        totals = [[0, 0, 0, 0] for _ in starts]
         with closing(self._connect()) as conn:
             existing = {row[1] for row in conn.execute("PRAGMA table_info(session_model_usage)")}
             if not existing:
-                return UsageToday(0, 0, 0, 0)
+                return tuple(UsageToday(0, 0, 0, 0) for _ in starts)
             wanted = (
                 "last_seen",
                 "api_call_count",
@@ -205,12 +209,15 @@ class StateDb:
             cols = [c if c in existing else f"NULL AS {c}" for c in wanted]
             for row in conn.execute(f"SELECT {', '.join(cols)} FROM session_model_usage"):
                 seen = parse_ts(row[0])
-                if seen is None or seen < since:
+                if seen is None:
                     continue
-                for i, value in enumerate(row[1:]):
-                    if isinstance(value, int | float) and value > 0:
-                        totals[i] += int(value)
-        return UsageToday(*totals)
+                for since, window in zip(starts, totals, strict=True):
+                    if seen < since:
+                        continue
+                    for i, value in enumerate(row[1:]):
+                        if isinstance(value, int | float) and value > 0:
+                            window[i] += int(value)
+        return tuple(UsageToday(*window) for window in totals)
 
 
 _STATUS_MAP = {

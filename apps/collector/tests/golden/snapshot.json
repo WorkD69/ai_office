@@ -18,6 +18,12 @@
         "outputTokens": 2400,
         "cacheReadTokens": 150000
       },
+      "usageWeek": {
+        "apiCalls": 111,
+        "inputTokens": 180001,
+        "outputTokens": 2401,
+        "cacheReadTokens": 150001
+      },
       "cron": [],
       "summary": null,
       "chatUrl": null,
@@ -37,6 +43,12 @@
       "lastActivityAt": "2026-11-19T02:10:00.000Z",
       "model": "gpt-6-luna",
       "usageToday": {
+        "apiCalls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0
+      },
+      "usageWeek": {
         "apiCalls": 0,
         "inputTokens": 0,
         "outputTokens": 0,
@@ -80,6 +92,7 @@
       "lastActivityAt": null,
       "model": null,
       "usageToday": null,
+      "usageWeek": null,
       "cron": [],
       "summary": null,
       "chatUrl": null,

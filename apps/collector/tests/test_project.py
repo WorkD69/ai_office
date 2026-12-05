@@ -199,8 +199,10 @@ def test_session_projection_gives_working_status_and_usage(hermes, tmp_path, cre
     coord = next(a for a in snap["agents"] if a["id"] == "coordinator")
     assert coord["status"] == "working" and coord["activity"] == "calling web_search"
     assert coord["usageToday"]["apiCalls"] == 4 and coord["model"] == "gpt-6-luna"
+    assert coord["usageWeek"]["apiCalls"] == 4
 
     # A projection that stopped updating must not keep the agent "working".
     later = build_snapshot(cfg, FakeProbe(), now=NOW + timedelta(minutes=5))
     coord = next(a for a in later["agents"] if a["id"] == "coordinator")
     assert coord["status"] != "working" and coord["usageToday"] is None
+    assert coord["usageWeek"] is None

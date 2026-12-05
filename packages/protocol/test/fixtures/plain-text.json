@@ -1,0 +1,30 @@
+{
+  "_comment": "Agent descriptions (summary) checked by both the zod schema and the Python collector config. 'normalized' pairs are accepted after line breaks become single spaces; 'invalid' carry characters that are never plain text.",
+  "valid": [
+    "Looks for internships and jobs, once a day",
+    "Ищет стажировки и вакансии, раз в день",
+    "Reads <b>tags</b> as text, not markup: https://example.com & co",
+    "Emoji are fine \ud83d\ude42",
+    "\u041f\u043e\u043c\u043e\u0433\u0430\u0435\u0442 \u0441 \u043a\u043e\u0434\u043e\u043c \ud83d\udc69\u200d\ud83d\udcbb",
+    "Loves cats \u2764\ufe0f and text \u263a\ufe0e"
+  ],
+  "normalized": [
+    ["Первая\nВторая", "Первая Вторая"],
+    ["two\r\nlines", "two lines"],
+    ["tab\there", "tab here"],
+    ["  padded  ", "padded"],
+    ["line\u2028separator", "line separator"],
+    ["paragraph\u2029separator", "paragraph separator"]
+  ],
+  "invalid": [
+    "bell\u0007",
+    "del\u007f",
+    "c1\u0085control",
+    "zero\u200bwidth",
+    "non\u200cjoiner",
+    "right-to-left \u202eoverride",
+    "left-to-right mark\u200e",
+    "isolate \u2066x\u2069",
+    "\ufeffbom"
+  ]
+}

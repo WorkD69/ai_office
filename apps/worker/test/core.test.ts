@@ -8,7 +8,13 @@ import {
   type Quota,
   type Snapshot,
 } from '@ai-office/protocol';
-import { isSessionExpired, OfficeCore, sameContent, SNAPSHOT_RESAVE_MS } from '../src/core.js';
+import {
+  isSessionExpired,
+  OfficeCore,
+  restoreSnapshot,
+  sameContent,
+  SNAPSHOT_RESAVE_MS,
+} from '../src/core.js';
 import { MemoryOfficeStore } from './memory-store.js';
 
 const T0 = Date.parse('2026-11-19T10:00:00.000Z');
@@ -25,6 +31,7 @@ function agent(over: Partial<Agent> = {}): Agent {
     lastActivityAt: null,
     model: null,
     usageToday: null,
+    usageWeek: null,
     cron: [],
     summary: null,
     chatUrl: null,
@@ -290,6 +297,23 @@ describe('OfficeCore after the protocol v2 upgrade', () => {
       T0 + 2000,
     );
     expect(result.ok && result.newEvents.map((e) => e.code)).toEqual(['status']);
+  });
+
+  it('restores a stored v2 snapshot whose description has line breaks', () => {
+    // Accepted before descriptions had to be one line: the whole snapshot must still load.
+    const stored = {
+      v: 2,
+      generatedAt: new Date(T0).toISOString(),
+      agents: [{ ...v1Snapshot.agents[0], summary: 'Первая\nВторая' }],
+      quotas: [],
+      host: null,
+    };
+    const store = new MemoryOfficeStore({
+      snapshot: { snapshot: stored, savedAtMs: T0, collectorLastSeenMs: T0 },
+    });
+    const state = new OfficeCore(store).getState(T0 + 1000);
+    expect(state.snapshot?.agents[0]?.summary).toBe('Первая Вторая');
+    expect(restoreSnapshot(stored)?.agents[0]?.summary).toBe('Первая Вторая');
   });
 
   it('accepts v2 snapshots with and without the optional status reason', () => {
