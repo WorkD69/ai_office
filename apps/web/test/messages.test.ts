@@ -102,7 +102,7 @@ describe('feed and inbox texts', () => {
   it('name the failed job in plain Russian', () => {
     const ru = createTranslator('ru');
     expect(inboxText(ru, item('cron_failed', { name: 'Охотник', job: 'скан вакансий' }))).toBe(
-      'Охотник: задача «скан вакансий» не сработала в последний раз',
+      'Охотник: задача «скан вакансий» не сработала',
     );
     expect(feedText(ru, event('status', { name: 'Охотник', status: 'waiting_you' }))).toBe(
       'Охотник ждёт тебя',
