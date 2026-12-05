@@ -52,29 +52,50 @@ export function agentView(status: AgentStatus, t: number, still: boolean): Agent
   }
 }
 
-/** Blink of the name plate of an agent waiting for you, and of the selection frame. */
-export const PLATE_BLINK_MS = 400;
+/**
+ * What the Services room shows for a plain bot: only "up" or "down" (docs/spec.md, story 8).
+ * Down (error or offline) gets the "x" bubble; an offline rack also goes dark, a failed one red.
+ * Rack frames reuse the monitor names: `on-1..3` blink the activity lights of a working bot.
+ */
+export type ServiceState = 'up' | 'down';
+
+export interface ServiceView {
+  state: ServiceState;
+  rack: Monitor;
+  badge: 'cross' | null;
+}
+
+export function serviceView(status: AgentStatus, t: number, still: boolean): ServiceView {
+  if (status === 'error') return { state: 'down', rack: 'error', badge: 'cross' };
+  if (status === 'offline') return { state: 'down', rack: 'off', badge: 'cross' };
+  const frame =
+    status === 'working' && !still ? Math.floor(Math.max(0, t) / MONITOR_FRAME_MS) % 3 : 0;
+  return { state: 'up', rack: MONITOR_FRAMES[frame] ?? 'on-1', badge: null };
+}
+
+/** Blink of the selection frame (the name plate is DOM and blinks in CSS). */
 export const SELECTION_BLINK_MS = 350;
 
 /**
  * Everything time-based the scene shows, as a string: the canvas is redrawn only when it
- * changes (or the data does). With reduced motion it never changes.
+ * changes (or the data does). With reduced motion it never changes. `statuses` are agents at
+ * desks; `rackStatuses` are bots, whose racks only blink when working (no hand, no "!").
  */
 export function animationKey(
   statuses: readonly AgentStatus[],
   selected: boolean,
   t: number,
   still: boolean,
+  rackStatuses: readonly AgentStatus[] = [],
 ): string {
   if (still) return 'still';
   const tick = (period: number, frames: number) => Math.floor(Math.max(0, t) / period) % frames;
-  const working = statuses.includes('working');
+  const working = statuses.includes('working') || rackStatuses.includes('working');
   const waiting = statuses.includes('waiting_you');
   return [
     working ? tick(MONITOR_FRAME_MS, 3) : '-',
     waiting ? tick(HAND_SWAY_MS, 2) : '-',
     waiting ? tick(BUBBLE_HOP_MS, 2) : '-',
-    waiting ? tick(PLATE_BLINK_MS, 2) : '-',
     selected ? tick(SELECTION_BLINK_MS, 2) : '-',
   ].join('');
 }

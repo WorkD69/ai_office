@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react';
 import type { Agent } from '@ai-office/protocol';
 import { roomLabel, useI18n } from '../i18n';
+import { effectiveRoom } from '../office/layout';
 import { agentDetail } from '../lib/messages';
 import { RelativeTime, StatusDot } from './common';
 
@@ -60,7 +61,7 @@ export function AgentList({ agents, selectedId, now, onSelect }: Props) {
               <span className="agent__main">
                 <span className="agent__top">
                   <span className="agent__name">{a.name}</span>
-                  <span className="agent__room">{roomLabel(tr, a.room)}</span>
+                  <span className="agent__room">{roomLabel(tr, effectiveRoom(a))}</span>
                 </span>
                 <span className="agent__activity">
                   {a.status === 'offline'

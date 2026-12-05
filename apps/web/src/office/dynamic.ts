@@ -1,19 +1,14 @@
 /**
- * Per-frame drawing: computers, people, status badges, signs, plates and selection.
- * All coordinates are art pixels; the caller applies the integer device scale.
+ * Per-frame drawing: computers, people, racks, status badges and selection. Room signs and
+ * name plates are DOM (signs.ts, OfficeSigns.tsx). All coordinates are art pixels; the caller
+ * applies the integer device scale.
  */
 import type { AgentStatus } from '@ai-office/protocol';
-import { agentView } from './agentView';
+import { agentView, serviceView } from './agentView';
 import type { SceneArt } from './art';
-import {
-  SIGN_TILES,
-  TILE,
-  type Desk,
-  type OfficeLayout,
-  type Rect,
-  type RoomLayout,
-} from './layout';
-import { roomTheme } from './rooms';
+import { BUBBLE_W } from './badges';
+import { TILE, type Desk, type OfficeLayout, type Rect } from './layout';
+import { signRect } from './signs';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -29,22 +24,11 @@ const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 /** Interface colours used inside the scene (tokens from styles.css). */
 export const INK = {
   outline: '#1d1a29',
-  plate: '#14121c',
   text: '#ece6d8',
-  muted: '#9b93ab',
   bubble: '#f4f1ea',
   /** --accent: focus and selection. */
   accent: '#f2b84b',
 } as const;
-
-export const STATUS_COLOURS: Readonly<Record<AgentStatus, string>> = {
-  working: '#6cd46c',
-  waiting_you: '#ffd24a',
-  waiting_external: '#79bcff',
-  error: '#ff5a5f',
-  idle: '#b9b2c6',
-  offline: '#5d566b',
-};
 
 export function px(ctx: Ctx, colour: string, x: number, y: number, w: number, h: number): void {
   ctx.fillStyle = colour;
@@ -130,6 +114,31 @@ export function drawDesk(
   ctx.drawImage(frame, x, y);
 }
 
+/** A bot's rack bank: three racks where an agent's desk would stand, lights by state. */
+export function drawRack(
+  ctx: Ctx,
+  desk: Desk,
+  agent: SceneAgent,
+  art: SceneArt,
+  t: number,
+  still: boolean,
+): void {
+  const view = serviceView(agent.status, t, still);
+  const rack = art.racks[view.rack];
+  for (let i = 1; i <= 3; i++) ctx.drawImage(rack, desk.x + i * TILE, desk.y);
+}
+
+/**
+ * The "x" of a bot that is down, hung on the middle rack (above it would sit under the plate
+ * of the rack bank in the row above).
+ */
+export function drawRackBadge(ctx: Ctx, desk: Desk, agent: SceneAgent, art: SceneArt): void {
+  const view = serviceView(agent.status, 0, true);
+  if (!view.badge) return;
+  const x = desk.x + Math.floor((desk.w - BUBBLE_W) / 2);
+  ctx.drawImage(art.bubbles[view.badge], x, desk.y + 2);
+}
+
 /** Status badge beside the head; drawn after every desk so neighbours never hide it. */
 export function drawBadge(
   ctx: Ctx,
@@ -153,75 +162,6 @@ export function drawBadge(
   // Right of the head, clear of the screen; left of it when the right hand is up.
   const bx = view.badge === 'bang' ? x - 10 : x + 15;
   ctx.drawImage(bubble, bx, headTop - 6 - view.lift);
-}
-
-/**
- * Labels are sized in CSS pixels, not art pixels, so text stays 11 px whatever the scale:
- * `u` is the size of one CSS pixel in art pixels (devicePixelRatio / scale).
- */
-export const LABEL_FONT_PX = 11;
-
-/** Name plate under the desk: status square + name (muted when offline). */
-export function drawPlate(
-  ctx: Ctx,
-  desk: Desk,
-  agent: SceneAgent,
-  t: number,
-  still: boolean,
-  u: number,
-): void {
-  const present = agent.status !== 'offline';
-  const size = LABEL_FONT_PX * u;
-  ctx.font = `700 ${size}px ${FONT}`;
-  const pad = 5 * u;
-  const dot = 6 * u;
-  const border = 2 * u;
-  const maxW = desk.w - 4;
-  const chrome = border * 2 + pad * 2 + dot + 4 * u;
-  const textW = Math.min(textWidth(ctx, agent.name), maxW - chrome);
-  const w = Math.min(maxW, Math.ceil(textW + chrome));
-  const h = 18 * u;
-  const x = desk.x + (desk.w - w) / 2;
-  const y = desk.y + 3 * TILE + 2;
-  const blinkWarn = agent.status === 'waiting_you' && !still && Math.floor(t / 400) % 2 === 0;
-  px(ctx, blinkWarn ? STATUS_COLOURS.waiting_you : INK.outline, x, y, w, h);
-  px(ctx, INK.plate, x + border, y + border, w - 2 * border, h - 2 * border);
-  px(ctx, STATUS_COLOURS[agent.status], x + border + pad, y + (h - dot) / 2, dot, dot);
-  text(ctx, agent.name, x + border + pad + dot + 4 * u, y + h / 2, {
-    size,
-    colour: present ? INK.text : INK.muted,
-    maxWidth: textW,
-  });
-}
-
-// ---------------------------------------------------------------- room signs
-
-/**
- * The sign sits on the left of the room's wall band, within the SIGN_TILES that wall decor
- * leaves free (layout.ts), so it never covers a painting or a clock.
- */
-export function signRect(room: RoomLayout, u: number): Rect {
-  const h = 18 * u;
-  return { x: room.x + 3, y: room.y - TILE / 2 - h / 2, w: SIGN_TILES * TILE - 5, h };
-}
-
-export function drawRoomSign(ctx: Ctx, room: RoomLayout, label: string, u: number): void {
-  const max = signRect(room, u);
-  const size = LABEL_FONT_PX * u;
-  ctx.font = `700 ${size}px ${FONT}`;
-  const value = label.toUpperCase();
-  const pad = 6 * u;
-  const border = 2 * u;
-  const w = Math.min(max.w, Math.ceil(textWidth(ctx, value) + 2 * (pad + border)));
-  const accent = roomTheme(room.id).accent;
-  px(ctx, INK.outline, max.x, max.y, w, max.h);
-  px(ctx, INK.plate, max.x + border, max.y + border, w - 2 * border, max.h - 2 * border);
-  px(ctx, accent, max.x + border, max.y + max.h - 2 * border, w - 2 * border, border);
-  text(ctx, value, max.x + border + pad, max.y + max.h / 2 - u / 2, {
-    size,
-    colour: accent,
-    maxWidth: w - 2 * (pad + border),
-  });
 }
 
 // ---------------------------------------------------------------- selection
@@ -273,7 +213,7 @@ export function drawActivityBubble(
   // Try above and below the desk; keep the spot that hides the fewest neighbours and signs.
   const above = { x: bx, y: desk.y - h - 2, w, h };
   const belowRect = { x: bx, y: desk.y + desk.h + 1, w, h };
-  const below = bubbleCost(layout, belowRect, desk, u) < bubbleCost(layout, above, desk, u);
+  const below = bubbleCost(layout, belowRect, desk) < bubbleCost(layout, above, desk);
   const by = below ? belowRect.y : above.y;
   px(ctx, INK.outline, bx - 1, by - 1, w + 2, h + 2);
   px(ctx, INK.bubble, bx, by, w, h);
@@ -298,11 +238,11 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-function bubbleCost(layout: OfficeLayout, r: Rect, own: Desk, u: number): number {
+function bubbleCost(layout: OfficeLayout, r: Rect, own: Desk): number {
   if (r.y < 1 || r.y + r.h > layout.height - 1) return 1000;
   let cost = 0;
   for (const room of layout.rooms) {
-    if (overlaps(r, signRect(room, u))) cost += 2;
+    if (overlaps(r, signRect(room))) cost += 2;
     for (const d of room.desks) if (d !== own && overlaps(r, d)) cost += 3;
   }
   return cost;

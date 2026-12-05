@@ -125,6 +125,13 @@ const THEMES: Readonly<Record<string, RoomTheme>> = {
     wall: [wall('LARGE_PAINTING', -2, 2), wall('CLOCK', -1), wall('CLOCK', -3)],
     floorDecor: [one('PLANT', -1, 1, 1, 2), one('PLANT_2', -1, 1, 1, 2, true)],
   },
+  /** Services (plain bots): cold small-tile floor; the racks themselves are drawn per bot. */
+  _services: {
+    accent: '#8fe3c0',
+    floor: { tile: 4, colour: { h: 215, s: 12, b: -48, c: -62 } },
+    wall: [wall('CLOCK', -1), wall('HANGING_PLANT', -2)],
+    floorDecor: [one('BIN', -1, 1, 1, 1, true)],
+  },
   lounge: {
     accent: '#ff9fb2',
     floor: { tile: 6, colour: { h: 345, s: 22, b: -40, c: -85 } },

@@ -2,13 +2,14 @@
  * Loads the Pixel Agents PNGs (public/pixel-agents/v1.6.0, see ASSETS.md) once and prepares every
  * sprite the scene needs as an offscreen canvas at 1 art pixel per pixel: recoloured floors
  * and walls, furniture, the red error monitor, characters composed from wardrobe layers and
- * our own status badges.
+ * our own status badges and server racks.
  */
 import { bubblePixels, dotPixels, type BubbleKind } from './badges';
 import { allLookFiles, composeCharacter, LOOKS } from './characters';
 import type { Monitor } from './agentView';
 import { FURNITURE, FURNITURE_IDS, REQUIRED_FURNITURE, type FurnitureId } from './furniture';
 import { colorize, redScreen, type Hsbc, type Pixels } from './pixels';
+import { rackPixels } from './rack';
 import { FLOOR_TILES, type FloorTile } from './rooms';
 
 /** Versioned by the upstream tag, so the files can be cached as immutable (see _headers). */
@@ -37,6 +38,8 @@ export interface SceneArt {
   characters: readonly CharacterSprites[];
   bubbles: Readonly<Record<BubbleKind, HTMLCanvasElement>>;
   dot: HTMLCanvasElement;
+  /** A bot's server rack by state (our own art, see rack.ts). */
+  racks: Readonly<Record<Monitor, HTMLCanvasElement>>;
 }
 
 function loadImage(path: string): Promise<HTMLImageElement> {
@@ -168,5 +171,12 @@ async function buildArt(): Promise<SceneArt> {
       cross: toCanvas(bubblePixels('cross')),
     },
     dot: toCanvas(dotPixels()),
+    racks: {
+      'on-1': toCanvas(rackPixels('on-1')),
+      'on-2': toCanvas(rackPixels('on-2')),
+      'on-3': toCanvas(rackPixels('on-3')),
+      off: toCanvas(rackPixels('off')),
+      error: toCanvas(rackPixels('error')),
+    },
   };
 }

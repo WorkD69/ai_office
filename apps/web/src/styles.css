@@ -187,13 +187,161 @@ button {
   display: flex;
 }
 
+/* Canvas plus the DOM signs over it; centred while it fits, top-aligned when it scrolls. */
+.office-scene {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+
 .office-canvas {
   display: block;
-  /* Centred while it fits, top-aligned (never cut off) when it scrolls. */
-  margin: auto;
   image-rendering: pixelated;
   touch-action: pan-y;
   filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.45));
+}
+
+/* ------------------------------------------------------- signs over the scene */
+/* Room signs and name plates (docs/design.md): DOM, not canvas, so Cyrillic stays crisp. Boxes
+   come from signs.ts in whole device pixels. Plates are buttons for their own agent; the rest
+   lets taps through. Heights are set inline (signFit), so no sign outgrows its row. */
+.office-signs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sign-row {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sign-row--room {
+  justify-content: flex-start;
+}
+
+.sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 5px;
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 2px solid var(--surface);
+  color: var(--text);
+  font: 700 11px/1 var(--font);
+  white-space: nowrap;
+}
+
+button.sign {
+  margin: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+button.sign:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* A scale too small for the full sign: smaller type and frame, still within its row. */
+.sign--compact {
+  padding: 0 3px;
+  border-width: 1px;
+  font-size: 9px;
+}
+
+/* The name is cut by the width of the sign; a "#N" tail never is ("Claude Co… #2"). */
+.sign__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sign__tail {
+  flex: none;
+}
+
+.sign__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--idle);
+}
+
+.sign--room {
+  padding: 0 6px;
+  color: var(--room-accent, var(--text));
+  text-transform: uppercase;
+  box-shadow: inset 0 -2px 0 var(--room-accent, var(--border));
+}
+
+.sign--working .sign__dot,
+.sign--up .sign__dot {
+  background: var(--ok);
+}
+
+.sign--waiting_you .sign__dot {
+  background: var(--warn);
+}
+
+.sign--waiting_external .sign__dot {
+  background: var(--info);
+}
+
+.sign--error .sign__dot,
+.sign--down .sign__dot {
+  background: var(--bad);
+}
+
+.sign--offline .sign__dot {
+  background: var(--off);
+}
+
+.sign--offline {
+  color: var(--muted);
+}
+
+/* Waiting for you: the plate's frame blinks (still with reduced motion). */
+.sign--plate.sign--waiting_you {
+  border-color: var(--warn);
+  animation: sign-blink 800ms steps(1, end) infinite;
+}
+
+@keyframes sign-blink {
+  50% {
+    border-color: var(--surface);
+  }
+}
+
+/* "up / down" line of a bot's rack, under the rack. */
+.sign--state {
+  padding: 0 4px;
+  border-width: 1px;
+  font-size: 10px;
+}
+
+.sign--state.sign--up {
+  color: var(--ok);
+}
+
+.sign--state.sign--down {
+  color: var(--bad);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .office-status {

@@ -4,7 +4,9 @@
  *
  * A room is a floor rectangle with a 2-tile wall band above it; rooms in a grid row are
  * separated by a 1-tile wall. Each desk sits in a 5x4-tile slot: desk and computer on top,
- * the chair under them, the name plate on the last row.
+ * the chair under them, the name plate on the last row. Plain bots (agent kind `worker`) never
+ * get a desk: they live in the Services room, one server rack per bot in a slot of the same size
+ * (rack on top, the "up / down" label under it, the name plate on the last row).
  */
 import { FURNITURE } from './furniture';
 import { roomTheme, type DecorPart, type DecorSpec } from './rooms';
@@ -46,10 +48,19 @@ export const ROOM_ORDER = [
   'content',
 ];
 export const LOUNGE = 'lounge';
+/**
+ * The Services room of plain bots. Its id cannot come from data (room ids are `[a-z0-9-]`), so a
+ * collector room named "services" never merges with it. Always the last room.
+ */
+export const SERVICES_ROOM = '_services';
+
+/** What stands in a slot: an agent's desk or a bot's server rack. */
+export type SlotKind = 'desk' | 'rack';
 
 export interface Desk extends Rect {
   roomId: string;
   agentId: string;
+  slot: SlotKind;
   /** Top-left tile of the desk slot. */
   tx: number;
   ty: number;
@@ -90,6 +101,18 @@ export interface OfficeLayout {
 export interface Placeable {
   id: string;
   room: string;
+  /** Agent kind from the protocol; `worker` (a plain bot) goes to the Services room. */
+  kind?: string;
+}
+
+/** Plain bots (protocol kind `worker`) are services, not agents you can give a task to. */
+export function isService(p: Pick<Placeable, 'kind'>): boolean {
+  return p.kind === 'worker';
+}
+
+/** The room a participant is shown in: plain bots are in Services, whatever the data says. */
+export function effectiveRoom(p: Pick<Placeable, 'room' | 'kind'>): string {
+  return isService(p) ? SERVICES_ROOM : p.room;
 }
 
 export interface RoomPlan {
@@ -97,19 +120,28 @@ export interface RoomPlan {
   agentIds: string[];
 }
 
-/** Groups agents into rooms in a stable order; only rooms with agents exist. */
+/**
+ * Groups agents into rooms in a stable order; only rooms with agents exist. Plain bots go to
+ * the Services room (last), whatever room the data gives them.
+ */
 export function planRooms(agents: readonly Placeable[]): RoomPlan[] {
   const byRoom = new Map<string, string[]>();
   for (const a of agents) {
-    const list = byRoom.get(a.room) ?? [];
+    const room = effectiveRoom(a);
+    const list = byRoom.get(room) ?? [];
     list.push(a.id);
-    byRoom.set(a.room, list);
+    byRoom.set(room, list);
   }
   const known = ROOM_ORDER.filter((id) => byRoom.has(id));
   const unknown = [...byRoom.keys()]
-    .filter((id) => !ROOM_ORDER.includes(id) && id !== LOUNGE)
+    .filter((id) => !ROOM_ORDER.includes(id) && id !== LOUNGE && id !== SERVICES_ROOM)
     .sort();
-  const ids = [...known, ...unknown, ...(byRoom.has(LOUNGE) ? [LOUNGE] : [])];
+  const ids = [
+    ...known,
+    ...unknown,
+    ...(byRoom.has(LOUNGE) ? [LOUNGE] : []),
+    ...(byRoom.has(SERVICES_ROOM) ? [SERVICES_ROOM] : []),
+  ];
   return ids.map((id) => ({ id, agentIds: [...(byRoom.get(id) ?? [])].sort() }));
 }
 
@@ -204,6 +236,7 @@ function buildRoom(
     return {
       roomId: plan.id,
       agentId,
+      slot: plan.id === SERVICES_ROOM ? 'rack' : 'desk',
       tx: stx,
       ty: sty,
       x: stx * TILE,
@@ -229,7 +262,10 @@ function buildRoom(
   return room;
 }
 
-/** Tiles (room-relative) taken by a desk slot: desk, chair and person, plus the plate row. */
+/**
+ * Tiles (room-relative) taken by a slot: desk, chair and person (or the rack and its label),
+ * plus the plate row.
+ */
 export function slotTiles(desk: Desk, room: RoomLayout): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   const sx = desk.tx - room.tx;

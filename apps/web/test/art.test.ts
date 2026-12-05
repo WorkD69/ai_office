@@ -276,8 +276,22 @@ describe('animationKey: when the canvas needs a redraw', () => {
     expect(key(['working'], 0)).toBe(key(['working'], 399));
     expect(key(['working'], 0)).not.toBe(key(['working'], 400));
     expect(key(['waiting_external', 'error'], 0)).toBe(key(['waiting_external', 'error'], 9999));
-    expect(key(['waiting_you'], 0)).not.toBe(key(['waiting_you'], 400));
+    expect(key(['waiting_you'], 0)).toBe(key(['waiting_you'], 400));
+    expect(key(['waiting_you'], 0)).not.toBe(key(['waiting_you'], 600));
     expect(key(['idle'], 0, true)).not.toBe(key(['idle'], 350, true));
+  });
+
+  it('a bot only counts with frames its rack shows: blinking lights when working', () => {
+    // A rack has no hand and no "!" bubble: a waiting bot must not redraw the canvas.
+    expect(animationKey([], false, 0, false, ['waiting_you'])).toBe(
+      animationKey([], false, 650, false, ['waiting_you']),
+    );
+    expect(animationKey([], false, 850, false, ['waiting_you', 'error', 'idle'])).toBe(
+      animationKey([], false, 0, false, ['waiting_you', 'error', 'idle']),
+    );
+    expect(animationKey([], false, 0, false, ['working'])).not.toBe(
+      animationKey([], false, 400, false, ['working']),
+    );
   });
 
   it('never changes with reduced motion', () => {
