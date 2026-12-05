@@ -18,6 +18,12 @@
         "outputTokens": 0,
         "cacheReadTokens": 0
       },
+      "usageWeek": {
+        "apiCalls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0
+      },
       "cron": [],
       "summary": null,
       "chatUrl": null,
@@ -37,6 +43,12 @@
       "lastActivityAt": "2026-11-19T11:30:00.000Z",
       "model": null,
       "usageToday": {
+        "apiCalls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0
+      },
+      "usageWeek": {
         "apiCalls": 0,
         "inputTokens": 0,
         "outputTokens": 0,
@@ -512,6 +524,7 @@
       "lastActivityAt": null,
       "model": null,
       "usageToday": null,
+      "usageWeek": null,
       "cron": [],
       "summary": null,
       "chatUrl": null,

@@ -4,7 +4,8 @@
     "https://t.me/example_office_bot",
     "https://t.me/abcde",
     "https://t.me/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "https://t.me/example_office_bot?start=hello-1_2"
+    "https://t.me/example_office_bot?start=hello-1_2",
+    "https://t.me/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb?start=ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
   ],
   "invalid": [
     "https://t.me/example_office_bot\n",
@@ -18,6 +19,21 @@
     "https://t.me/example_office_bot?start=",
     "https://t.me/example_office_bot/extra",
     "javascript:alert(1)",
-    " https://t.me/example_office_bot"
+    " https://t.me/example_office_bot",
+    "https://user:pass@t.me/example_office_bot",
+    "https://t.me@evil.example/example_office_bot",
+    "https://t.me:443/example_office_bot",
+    "https://www.t.me/example_office_bot",
+    "https://T.ME/example_office_bot",
+    "//t.me/example_office_bot",
+    "tg://resolve?domain=example_office_bot",
+    "https://t.me/+AbCdEfGhIjK",
+    "https://t.me/example_office_bot#start",
+    "https://t.me/example_office_bot?start=a&admin=1",
+    "https://t.me/example_office_bot?start=sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+    "https://t.me/example.office.bot",
+    "https://t.me/%65xample_office_bot",
+    "https://t.me/example_office_bot ",
+    ""
   ]
 }

@@ -4,7 +4,7 @@ import type { DeniedConnection } from './data/live';
 import { useOffice } from './data/useOffice';
 import { roomLabel, useI18n, type MessageKey } from './i18n';
 import { freshness } from './lib/freshness';
-import { agentDetail } from './lib/messages';
+import { reasonText } from './lib/messages';
 import { formatAge } from './lib/time';
 import { serviceView } from './office/agentView';
 import { isService } from './office/layout';
@@ -12,6 +12,7 @@ import { OfficeCanvas } from './office/OfficeCanvas';
 import type { SceneLabels } from './office/renderer';
 import { getTelegram, haptic } from './telegram';
 import { AgentDrawer } from './ui/AgentDrawer';
+import { AgentSheet } from './ui/AgentSheet';
 import { AgentList } from './ui/AgentList';
 import { useNow } from './ui/common';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -58,7 +59,7 @@ export function App() {
     new URLSearchParams(window.location.search).get('select'),
   );
 
-  const agents = state?.snapshot?.agents ?? [];
+  const agents = useMemo(() => state?.snapshot?.agents ?? [], [state]);
   const selected = agents.find((a) => a.id === selectedId) ?? null;
 
   const select = useCallback((id: string | null) => {
@@ -91,9 +92,14 @@ export function App() {
     }),
     [tr],
   );
-  // The office scene shows `activity` as the agent's line: give it the translated status reason.
+  // The laptop hover tooltip shows the status and the collector's reason in the viewer's
+  // language; Hermes' own text lives in the card under «подробнее» (docs/design.md).
   const sceneAgents = useMemo(
-    () => agents.map((a) => ({ ...a, activity: agentDetail(tr, a) })),
+    () =>
+      agents.map((a) => ({
+        ...a,
+        activity: a.reason ? reasonText(tr, a.reason.code, a.reason.params) : null,
+      })),
     [agents, tr],
   );
 
@@ -151,7 +157,13 @@ export function App() {
     </div>
   );
   const feedCard = <Feed events={state?.feed ?? []} now={now} onSelect={select} />;
-  const drawer = selected && <AgentDrawer agent={selected} now={now} onClose={close} />;
+  const drawer =
+    selected &&
+    (narrow ? (
+      <AgentSheet key={selected.id} agent={selected} now={now} onClose={close} />
+    ) : (
+      <AgentDrawer agent={selected} now={now} onClose={close} />
+    ));
 
   const scene = (
     <div className={`scene${staleText ? ' scene--stale' : ''}`} hidden={narrow && tab !== 'office'}>

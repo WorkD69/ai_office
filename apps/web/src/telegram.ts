@@ -30,6 +30,8 @@ export interface TelegramWebApp {
   disableVerticalSwipes?(): void;
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
+  /** Opens a t.me link in the Telegram client; the Mini App stays open (Bot API 7.0+). */
+  openTelegramLink?(url: string): void;
   BackButton?: TelegramBackButton;
   HapticFeedback?: TelegramHaptics;
 }

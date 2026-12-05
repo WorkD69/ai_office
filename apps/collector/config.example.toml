@@ -27,8 +27,12 @@ timezone = "UTC"
 # source = "hermes":  a Hermes profile (status from gateway_state.json + state.db)
 # source = "systemd": a script or bot (status from `systemctl is-active`)
 # Optional per agent (shown on the agent card):
-#   summary  = one line on what the agent is for (<= 120 characters)
-#   chat_url = Telegram chat with the agent, only https://t.me/<username>
+#   summary  = plain text on what the agent is for, sent exactly as written (<= 120 characters;
+#              line breaks become spaces). A config error, never a silent fix: control,
+#              zero-width or bidi characters, or anything that looks like a @handle, e-mail,
+#              phone number, long id or secret (the office does not redact owner text).
+#   chat_url = Telegram chat with the agent: only https://t.me/<username> (5-32 of A-Z a-z 0-9 _),
+#              optionally ?start=<payload>; any other host, http, a port or user@ is an error
 #   project  = project the agent belongs to (<= 48 characters)
 
 [[agents]]

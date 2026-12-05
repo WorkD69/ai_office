@@ -75,6 +75,27 @@ describe('chat link cases shared with the Python collector', () => {
   });
 });
 
+describe('agent descriptions shared with the Python collector', () => {
+  const path = fileURLToPath(new URL('./fixtures/plain-text.json', import.meta.url));
+  const cases = JSON.parse(readFileSync(path, 'utf8')) as {
+    valid: string[];
+    normalized: Array<[string, string]>;
+    invalid: string[];
+  };
+
+  it.each(cases.valid)('accepts %j as is', (text) => {
+    expect(Agent.shape.summary.safeParse(text)).toMatchObject({ success: true, data: text });
+  });
+
+  it.each(cases.normalized)('turns %j into one line', (text, line) => {
+    expect(Agent.shape.summary.safeParse(text)).toMatchObject({ success: true, data: line });
+  });
+
+  it.each(cases.invalid)('rejects %j', (text) => {
+    expect(Agent.shape.summary.safeParse(text).success).toBe(false);
+  });
+});
+
 describe('collector length limits count UTF-16 units like zod', () => {
   it('snapshot-max.json carries emoji text exactly at the limits', () => {
     const parsed = Snapshot.parse(golden('snapshot-max.json'));
