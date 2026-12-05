@@ -12,7 +12,6 @@ from ai_office_collector.config import (
     load_config,
     parse_config,
 )
-from ai_office_collector.sanitize import is_plain_text
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
 FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "protocol" / "test" / "fixtures"
@@ -137,15 +136,36 @@ def test_shared_valid_descriptions(text):
     assert parse_config(base(summary=text)).agents[0].summary == text
 
 
+@pytest.mark.parametrize(("text", "line"), PLAIN_TEXT["normalized"])
+def test_shared_descriptions_with_line_breaks_become_one_line(text, line):
+    assert parse_config(base(summary=text)).agents[0].summary == line
+
+
 @pytest.mark.parametrize("text", PLAIN_TEXT["invalid"])
-def test_shared_invalid_descriptions_never_reach_the_snapshot(text):
-    # Line breaks and tabs in TOML are whitespace: collapsed into one line. Anything else that
-    # is not plain text (bidi, zero-width, other controls) is a config error, never cleaned up.
-    if text.split() and all(ch.isprintable() for ch in " ".join(text.split())):
-        assert is_plain_text(parse_config(base(summary=text)).agents[0].summary or "")
-    else:
-        with pytest.raises(ConfigError, match="summary must be plain text"):
-            parse_config(base(summary=text))
+def test_shared_invalid_descriptions_are_a_config_error(text):
+    # Never cleaned up silently: the owner sees what is wrong when the collector starts.
+    with pytest.raises(ConfigError, match="summary must be plain text"):
+        parse_config(base(summary=text))
+
+
+def test_emoji_built_with_a_joiner_is_a_valid_description():
+    text = "Помогает писать код " + "\U0001f469\u200d\U0001f4bb"
+    assert parse_config(base(summary=text)).agents[0].summary == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Answers in @example_channel",
+        "Mail me at owner@example.com",
+        "Call +7 912 345-67-89",
+        "token=abcdefabcdefabcdef",
+        "Chat 123456789",
+    ],
+)
+def test_description_is_never_redacted_silently(text):
+    with pytest.raises(ConfigError, match=r"agents\[0\]\.summary of agent 'a' looks like"):
+        parse_config(base(summary=text))
 
 
 def test_synthetic_config_file_with_card_fields(tmp_path):

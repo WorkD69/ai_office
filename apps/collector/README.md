@@ -43,9 +43,10 @@ that reads Hermes data cannot reach the internet.
 ## What leaves the server
 
 Only the fields of the protocol `Snapshot` (`packages/protocol/src/schema.ts`): agent status, a
-short activity line, the status reason as a code (unit/platform names and states as params), timestamps, model name, today's and the week's token counters, cron job names/schedules/last
+short activity line, the status reason as a code (unit/platform names and states as params), timestamps, model name, today's and the last 7 days' token counters, cron job names/schedules/last
 result, host RAM/disk/load, service up/down and quota percentages, plus what the owner wrote in
-the config for each agent (`summary`, `chat_url`, `project`).
+the config for each agent (`summary`, `chat_url`, `project`). The description is sent as written: the
+config parser rejects one that looks like a handle, e-mail, phone number or secret instead of redacting it.
 **Never read or sent**: message texts, prompts, session titles, cron job prompts or scripts, chat/user
 ids, plan names. The one free-text field that comes from Hermes (`last_activity_description`, a short
 machine-written line) passes through `sanitize.clean_text`: control/bidi characters removed,

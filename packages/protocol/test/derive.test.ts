@@ -119,11 +119,15 @@ describe('Snapshot schema', () => {
     expect(ok(`https://t.me/example_office_bot?start=${'s'.repeat(65)}`)).toBe(false);
   });
 
-  it('accepts a description only as one line of plain text', () => {
+  it('keeps a description to one line of plain text', () => {
     const ok = (summary: string) => Snapshot.safeParse(snap([agent({ summary })])).success;
     expect(ok('Looks for internships, once a day')).toBe(true);
     expect(ok('<script>alert(1)</script>')).toBe(true); // shown as text, never as markup
-    expect(ok('two\nlines')).toBe(false);
+    // Line breaks (a description stored before the rule) become spaces, not an error.
+    const parsed = Snapshot.parse(snap([agent({ summary: 'First\nSecond\u2028Third' })]));
+    expect(parsed.agents[0]?.summary).toBe('First Second Third');
+    expect(ok('Codes \u{1F469}\u200D\u{1F4BB}')).toBe(true);
+    expect(ok('zero\u200Bwidth')).toBe(false);
     expect(ok('hidden \u202Eoverride')).toBe(false);
   });
 

@@ -21,9 +21,23 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u20
 _WHITESPACE = re.compile(r"\s+")
 
 
+# ``FORBIDDEN_TEXT`` in the protocol schema.ts: like ``_CONTROL``, but the zero-width joiner
+# (U+200D) is allowed, emoji such as a technologist are built with it.
+_NOT_PLAIN = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]"
+)
+# ``LINE_BREAKS`` in schema.ts: tabs, line breaks and line / paragraph separators, with spaces.
+_LINE_BREAKS = re.compile(r"[\t\n\v\f\r \u2028\u2029]+")
+
+
 def is_plain_text(text: str) -> bool:
     """No control, zero-width or bidi characters: ``isPlainText`` in the protocol schema.ts."""
-    return _CONTROL.search(text) is None
+    return _NOT_PLAIN.search(text) is None
+
+
+def one_line(text: str) -> str:
+    """Line breaks and tabs as single spaces, ends trimmed: ``oneLine`` in schema.ts."""
+    return _LINE_BREAKS.sub(" ", text).strip(" ")
 
 
 # Names of fields whose value is a secret, as in `api_key=...`, `access_token: ...`.

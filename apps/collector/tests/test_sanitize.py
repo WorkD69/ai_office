@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from ai_office_collector.sanitize import clean_text, is_plain_text, slug, utf16_len
+from ai_office_collector.sanitize import (
+    clean_text,
+    is_plain_text,
+    one_line,
+    slug,
+    utf16_len,
+)
 
 
 @pytest.mark.parametrize(
@@ -73,6 +79,12 @@ def test_plain_text_matches_zod_valid(text):
 @pytest.mark.parametrize("text", PLAIN_TEXT["invalid"])
 def test_plain_text_matches_zod_invalid(text):
     assert not is_plain_text(text)
+
+
+@pytest.mark.parametrize(("text", "line"), PLAIN_TEXT["normalized"])
+def test_one_line_matches_zod(text, line):
+    assert one_line(text) == line
+    assert is_plain_text(one_line(text))
 
 
 @pytest.mark.parametrize("text", PLAIN_TEXT["invalid"])

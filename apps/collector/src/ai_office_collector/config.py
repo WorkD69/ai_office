@@ -12,7 +12,7 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .protocol import CHAT_URL_RE
-from .sanitize import clean_text, is_plain_text, utf16_len
+from .sanitize import clean_text, is_plain_text, one_line, redact, utf16_len
 
 AGENT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 ROOM_RE = re.compile(r"^[a-z0-9-]{1,32}$")
@@ -217,21 +217,40 @@ def _parse_agent(item: dict[str, Any], where: str) -> AgentConfig:
         room=room,
         kind=kind,
         source=source,
-        summary=_description(item, where),
+        summary=_description(item, where, agent_id),
         chat_url=chat_url,
         project=_optional_text(item, "project", where, 48),
     )
 
 
-def _description(item: dict[str, Any], where: str) -> str | None:
-    """``summary``: one line of plain text. Line breaks in TOML collapse into spaces; bidi,
-    zero-width and other control characters are an error, never silently removed."""
+def _description(item: dict[str, Any], where: str, agent_id: str) -> str | None:
+    """``summary``: one line of plain text the owner wrote, sent exactly as written.
+
+    Line breaks and tabs in TOML become single spaces (as the protocol does). Anything else is
+    an error, never a silent change: bidi, zero-width (except the emoji joiner) and control
+    characters, more than 120 UTF-16 units, or text the sanitiser would redact (a handle,
+    e-mail, phone number, long id or secret-like string).
+    """
     value = item.get("summary")
-    if isinstance(value, str) and not is_plain_text(" ".join(value.split())):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ConfigError(f"{where}.summary must be a string")
+    text = one_line(value)
+    if not text:
+        return None
+    if not is_plain_text(text):
         raise ConfigError(
             f"{where}.summary must be plain text (no control, zero-width or bidi characters)"
         )
-    return _optional_text(item, "summary", where, 120)
+    if utf16_len(text) > 120:
+        raise ConfigError(f"{where}.summary is longer than 120 characters")
+    if redact(text) != text:
+        raise ConfigError(
+            f"{where}.summary of agent {agent_id!r} looks like it contains a handle, e-mail, "
+            "phone number, id or secret; the description is shown as written, so remove it"
+        )
+    return text
 
 
 def _optional_text(item: dict[str, Any], key: str, where: str, limit: int) -> str | None:

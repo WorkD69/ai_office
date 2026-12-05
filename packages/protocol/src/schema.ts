@@ -56,14 +56,16 @@ export const CHAT_URL_PATTERN =
 
 /**
  * Code points that may not appear in plain text the owner wrote (e.g. `Agent.summary`): C0/C1
- * controls (newlines included: one line only), zero-width and bidi controls, the BOM. The
- * collector rejects them in its config; mirrored by `ai_office_collector.sanitize`, both sides
- * check the shared `test/fixtures/plain-text.json`.
+ * controls, zero-width and bidi controls, the BOM. The zero-width joiner (U+200D) is allowed:
+ * emoji such as a technologist are built with it (variation selectors U+FE0E/U+FE0F are not in
+ * the list either). Line breaks never get here: {@link oneLine} turns them into spaces first.
+ * Mirrored by `ai_office_collector.sanitize`; both sides check `test/fixtures/plain-text.json`.
  */
 const FORBIDDEN_TEXT: ReadonlyArray<readonly [number, number]> = [
   [0x00, 0x1f],
   [0x7f, 0x9f],
-  [0x200b, 0x200f],
+  [0x200b, 0x200c],
+  [0x200e, 0x200f],
   [0x202a, 0x202e],
   [0x2066, 0x2069],
   [0xfeff, 0xfeff],
@@ -76,6 +78,18 @@ export function isPlainText(text: string): boolean {
     if (FORBIDDEN_TEXT.some(([lo, hi]) => code >= lo && code <= hi)) return false;
   }
   return true;
+}
+
+/** Tabs, line breaks and the Unicode line / paragraph separators, as runs with spaces. */
+const LINE_BREAKS = /[\t\n\v\f\r \u2028\u2029]+/g;
+
+/**
+ * One line: tabs, line breaks and line / paragraph separators become single spaces, the ends are
+ * trimmed. A description stored before the plain-text rule (e.g. "First\nSecond") still parses.
+ * Mirrored by `ai_office_collector.sanitize.one_line`.
+ */
+export function oneLine(text: string): string {
+  return text.replace(LINE_BREAKS, ' ').replace(/^ | $/g, '');
 }
 
 /** An agent's own number, e.g. "vacancies found this week". */
@@ -187,8 +201,8 @@ export const Agent = z.object({
   /** One line of plain text on what the agent is for, e.g. "finds internships, once a day". */
   summary: z
     .string()
-    .max(120)
-    .refine(isPlainText, { message: 'summary must be one line of plain text' })
+    .transform(oneLine)
+    .pipe(z.string().max(120).refine(isPlainText, { message: 'summary must be plain text' }))
     .nullable()
     .default(null),
   /** Telegram chat with the agent. Only https://t.me/<username>, see {@link CHAT_URL_PATTERN}. */

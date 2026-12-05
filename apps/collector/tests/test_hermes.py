@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -130,6 +131,22 @@ def test_week_start_follows_local_days_across_a_dst_change():
     now = datetime(2026, 10, 28, 12, 0, tzinfo=UTC)
     start = local_week_start(now, berlin).astimezone(berlin)
     assert (start.year, start.month, start.day, start.hour, start.minute) == (2026, 10, 22, 0, 0)
+
+
+def test_week_start_in_the_system_zone_across_a_dst_change(monkeypatch):
+    """No `timezone` in the config: the system zone's offset of each day, not of today."""
+    if not hasattr(time, "tzset"):
+        pytest.skip("time.tzset is POSIX only")
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        # Daylight saving ended on 2026-11-01: 28 Oct is EDT (-4), 3 Nov is EST (-5).
+        now = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
+        assert local_week_start(now, None) == datetime(2026, 10, 28, 4, 0, tzinfo=UTC)
+        assert local_midnight(now, None) == datetime(2026, 11, 3, 5, 0, tzinfo=UTC)
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
 
 
 def test_read_cron_jobs_maps_fields_and_never_reads_prompts(hermes):
