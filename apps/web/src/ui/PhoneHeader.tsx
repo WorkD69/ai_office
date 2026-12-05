@@ -1,7 +1,7 @@
 import type { Quota } from '@ai-office/protocol';
 import type { Connection } from '../data/live';
 import { plural, useI18n } from '../i18n';
-import { quotaLevel, tightestQuota } from '../lib/quota';
+import { providerLabel, quotaLevel, tightestQuota, windowLabel } from '../lib/quota';
 
 interface Props {
   connection: Connection;
@@ -17,6 +17,13 @@ export function PhoneHeader({ connection, total, needsYou, quotas, onOpenSummary
   const tr = useI18n();
   const { t } = tr;
   const quota = tightestQuota(quotas);
+  const quotaLabel =
+    quota &&
+    t('header.quotaLabel', {
+      left: quota.leftPercent,
+      provider: providerLabel(quota.provider),
+      window: windowLabel(tr, quota.window),
+    });
   return (
     <header className="phead">
       <h1 className="phead__title">{t('appTitle')}</h1>
@@ -39,16 +46,8 @@ export function PhoneHeader({ connection, total, needsYou, quotas, onOpenSummary
         <button
           type="button"
           className={`phead__btn phead__quota phead__quota--${quotaLevel(quota.leftPercent)}`}
-          aria-label={t('header.quotaLabel', {
-            left: quota.leftPercent,
-            provider: quota.provider,
-            window: quota.window,
-          })}
-          title={t('header.quotaLabel', {
-            left: quota.leftPercent,
-            provider: quota.provider,
-            window: quota.window,
-          })}
+          aria-label={quotaLabel ?? undefined}
+          title={quotaLabel ?? undefined}
           onClick={onOpenSummary}
         >
           <span className="phead__bar" aria-hidden="true">

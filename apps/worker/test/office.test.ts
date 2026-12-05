@@ -1,6 +1,6 @@
 import { CloseCode, type ServerMessage } from '@ai-office/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OfficeStore } from '../src/core.js';
+import { STATE_REFRESH_MS, type OfficeStore } from '../src/core.js';
 import type { Env } from '../src/env.js';
 import { Office } from '../src/office.js';
 import { MemoryOfficeStore } from './memory-store.js';
@@ -106,6 +106,26 @@ describe('Office Durable Object', () => {
     expect(last?.type === 'state' && last.state.snapshot?.agents[0]?.status).toBe('working');
     // Only full state messages are broadcast; new events are part of the state.
     expect(viewer.sent.every((m) => m.type === 'state')).toBe(true);
+  });
+
+  it('re-sends an unchanged state so the viewer does not see live data as stale', async () => {
+    const { connect, sendSnapshot } = setup();
+    const viewer = connect('viewer', T0 + 600_000);
+    const collector = connect('collector');
+    await sendSnapshot(collector, 'idle');
+    const count = viewer.sent.length;
+
+    vi.setSystemTime(T0 + 5000);
+    await sendSnapshot(collector, 'idle');
+    expect(viewer.sent).toHaveLength(count);
+
+    vi.setSystemTime(T0 + STATE_REFRESH_MS);
+    await sendSnapshot(collector, 'idle');
+    expect(viewer.sent).toHaveLength(count + 1);
+    const last = viewer.sent.at(-1);
+    const at = new Date(T0 + STATE_REFRESH_MS).toISOString();
+    expect(last?.type === 'state' && last.state.snapshot?.generatedAt).toBe(at);
+    expect(last?.type === 'state' && last.state.collectorLastSeenAt).toBe(at);
   });
 
   it('closes viewer sockets whose session expired', async () => {

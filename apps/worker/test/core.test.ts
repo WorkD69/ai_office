@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COLLECTOR_ONLINE_WINDOW_MS,
   MAX_COLLECTOR_MESSAGE_BYTES,
+  SNAPSHOT_STALE_AFTER_MS,
   OfficeState,
   type Agent,
   type Host,
@@ -14,6 +15,7 @@ import {
   restoreSnapshot,
   sameContent,
   SNAPSHOT_RESAVE_MS,
+  STATE_REFRESH_MS,
 } from '../src/core.js';
 import { MemoryOfficeStore } from './memory-store.js';
 
@@ -169,15 +171,49 @@ describe('OfficeCore', () => {
     expect(core.handleCollectorMessage(hb(T0), T0)).toEqual({
       ok: true,
       stateChanged: true,
+      refreshDue: false,
       newEvents: [],
     });
     expect(core.handleCollectorMessage(hb(T0 + 1000), T0 + 1000)).toEqual({
       ok: true,
       stateChanged: false,
+      refreshDue: false,
       newEvents: [],
     });
     expect(core.getState(T0 + 1000 + COLLECTOR_ONLINE_WINDOW_MS).collectorOnline).toBe(true);
     expect(core.getState(T0 + 1001 + COLLECTOR_ONLINE_WINDOW_MS).collectorOnline).toBe(false);
+  });
+
+  it('re-sends unchanged state often enough that viewers never see live data as stale', () => {
+    const core = new OfficeCore(new MemoryOfficeStore());
+    const hb = (ms: number) =>
+      JSON.stringify({ type: 'heartbeat', at: new Date(ms).toISOString() });
+    expect(core.handleCollectorMessage(snapshotMsg([agent()], T0), T0)).toMatchObject({
+      stateChanged: true,
+      refreshDue: false,
+    });
+    // Identical snapshots and heartbeats inside the window: nothing to send.
+    expect(core.handleCollectorMessage(hb(T0 + 5000), T0 + 5000)).toMatchObject({
+      stateChanged: false,
+      refreshDue: false,
+    });
+    const same = (ms: number) => core.handleCollectorMessage(snapshotMsg([agent()], ms), ms);
+    expect(same(T0 + STATE_REFRESH_MS - 1)).toMatchObject({
+      stateChanged: false,
+      refreshDue: false,
+    });
+    // Once the window has passed, the identical snapshot is broadcast with its new timestamp.
+    const t1 = T0 + STATE_REFRESH_MS;
+    expect(same(t1)).toMatchObject({ stateChanged: false, refreshDue: true });
+    expect(core.getState(t1).snapshot?.generatedAt).toBe(new Date(t1).toISOString());
+    expect(core.getState(t1).collectorLastSeenAt).toBe(new Date(t1).toISOString());
+    // The window restarts after each send, also when a heartbeat triggers it.
+    expect(same(t1 + 5000)).toMatchObject({ refreshDue: false });
+    expect(
+      core.handleCollectorMessage(hb(t1 + STATE_REFRESH_MS), t1 + STATE_REFRESH_MS),
+    ).toMatchObject({ stateChanged: false, refreshDue: true });
+    // Gaps between broadcasts stay well under the client's stale threshold.
+    expect(STATE_REFRESH_MS).toBeLessThan(SNAPSHOT_STALE_AFTER_MS);
   });
 
   it('records command results in the feed', () => {

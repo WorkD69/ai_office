@@ -59,8 +59,20 @@ export const FEED_IN_STATE = Math.min(100, FEED_LIMIT);
 /** An unchanged snapshot is re-persisted at most this often (free-tier write budget). */
 export const SNAPSHOT_RESAVE_MS = 60_000;
 
+/**
+ * How often viewers get the state again when nothing visible changed. Unchanged snapshots and
+ * heartbeats are not broadcast, so without this the viewer's `generatedAt` and
+ * `collectorLastSeenAt` freeze and the UI calls live data stale after
+ * `SNAPSHOT_STALE_AFTER_MS` (60 s). Half of that leaves room for a late export.
+ */
+export const STATE_REFRESH_MS = 30_000;
+
 export type CollectorResult =
-  | { ok: true; stateChanged: boolean; newEvents: FeedEvent[] }
+  /**
+   * `stateChanged`: something viewers see changed. `refreshDue`: nothing did, but viewers have not
+   * had the state for {@link STATE_REFRESH_MS}; broadcast it so their freshness stays current.
+   */
+  | { ok: true; stateChanged: boolean; refreshDue: boolean; newEvents: FeedEvent[] }
   | { ok: false; error: 'too_large' }
   /** `issues` holds schema paths only (never values), safe to log. */
   | { ok: false; error: 'invalid'; issues: string[] };
@@ -73,6 +85,8 @@ export class OfficeCore {
   private snapshot: Snapshot | null;
   private savedAtMs: number;
   private collectorLastSeenMs: number | null;
+  /** When a collector message last led to a broadcast (in memory; reset by hibernation). */
+  private stateSentMs = -Infinity;
 
   constructor(private readonly store: OfficeStore) {
     const stored = store.loadSnapshot();
@@ -107,7 +121,7 @@ export class OfficeCore {
     switch (message.type) {
       case 'heartbeat':
         // Coming back online is a visible state change; a routine heartbeat is not.
-        return { ok: true, stateChanged: !wasOnline, newEvents: [] };
+        return this.result(nowMs, !wasOnline, []);
 
       case 'command_result': {
         const event: FeedEvent = {
@@ -120,7 +134,7 @@ export class OfficeCore {
         };
         const newEvents = this.store.appendFeed([event]);
         this.store.trimFeed(FEED_LIMIT);
-        return { ok: true, stateChanged: newEvents.length > 0, newEvents };
+        return this.result(nowMs, newEvents.length > 0, newEvents);
       }
 
       case 'snapshot': {
@@ -133,9 +147,15 @@ export class OfficeCore {
           this.store.saveSnapshot({ snapshot: next, savedAtMs: nowMs, collectorLastSeenMs: nowMs });
           this.savedAtMs = nowMs;
         }
-        return { ok: true, stateChanged: changed || !wasOnline || newEvents.length > 0, newEvents };
+        return this.result(nowMs, changed || !wasOnline || newEvents.length > 0, newEvents);
       }
     }
+  }
+
+  private result(nowMs: number, stateChanged: boolean, newEvents: FeedEvent[]): CollectorResult {
+    const refreshDue = !stateChanged && nowMs - this.stateSentMs >= STATE_REFRESH_MS;
+    if (stateChanged || refreshDue) this.stateSentMs = nowMs;
+    return { ok: true, stateChanged, refreshDue, newEvents };
   }
 
   isCollectorOnline(nowMs: number): boolean {

@@ -1,11 +1,11 @@
-import type { Agent, InboxItem } from '@ai-office/protocol';
+import type { InboxItem } from '@ai-office/protocol';
 import { useI18n } from '../i18n';
 import { inboxText } from '../lib/messages';
+import { emptyText } from '../lib/summary';
 import { RelativeTime } from './common';
 
 interface Props {
   items: readonly InboxItem[];
-  agents: readonly Agent[];
   now: number;
   onSelect: (agentId: string) => void;
 }
@@ -17,20 +17,20 @@ const ICON: Record<InboxItem['kind'], string> = {
   cron_failed: '⏱',
 };
 
-export function Inbox({ items, agents, now, onSelect }: Props) {
+/** «Требует тебя»: always shown, with an empty text when nothing waits; tap opens the card. */
+export function Inbox({ items, now, onSelect }: Props) {
   const tr = useI18n();
   const { t } = tr;
-  const names = new Map(agents.map((a) => [a.id, a.name]));
   return (
-    <section className="card card--inbox" aria-labelledby="inbox-title">
+    <section className="card card--inbox" aria-labelledby="inbox-title" data-block="inbox">
       <h2 id="inbox-title">
         {t('inbox.title')}
         {items.length > 0 && <span className="badge">{items.length}</span>}
       </h2>
       {items.length === 0 ? (
-        <p className="empty">✓ {t('inbox.empty')}</p>
+        <p className="empty">✓ {emptyText(tr, 'inbox')}</p>
       ) : (
-        <ul className="inbox">
+        <ul className="inbox" role="list">
           {items.map((item) => (
             <li key={item.id}>
               <button
@@ -43,11 +43,11 @@ export function Inbox({ items, agents, now, onSelect }: Props) {
                 </span>
                 <span className="inbox__body">
                   <span className="inbox__title">{inboxText(tr, item)}</span>
-                  <span className="inbox__meta">
-                    {names.get(item.agentId) ?? item.agentId}
-                    {item.since && ' · '}
-                    <RelativeTime iso={item.since} now={now} />
-                  </span>
+                  {item.since && (
+                    <span className="inbox__meta">
+                      <RelativeTime iso={item.since} now={now} />
+                    </span>
+                  )}
                 </span>
               </button>
             </li>

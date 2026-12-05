@@ -13,15 +13,14 @@ import type { SceneLabels } from './office/renderer';
 import { getTelegram, haptic } from './telegram';
 import { AgentDrawer } from './ui/AgentDrawer';
 import { AgentSheet } from './ui/AgentSheet';
-import { AgentList } from './ui/AgentList';
 import { useNow } from './ui/common';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Header } from './ui/Header';
-import { Inbox } from './ui/Inbox';
 import { PhoneHeader } from './ui/PhoneHeader';
-import { Feed, HostCard, QuotaCard } from './ui/Widgets';
+import { Summary } from './ui/Summary';
+import { TeamList } from './ui/TeamList';
 
-/** Phone tabs. «Команда» and «Сводка» hold the existing cards until #7 redesigns them. */
+/** Phone tabs: the office, «Команда» (everyone as cards) and «Сводка» (docs/design.md). */
 type Tab = 'office' | 'team' | 'summary';
 const TABS: readonly Tab[] = ['office', 'team', 'summary'];
 const ACTIVE: ReadonlySet<Agent['status']> = new Set([
@@ -144,19 +143,9 @@ export function App() {
     />
   );
 
-  const inboxCard = <Inbox items={inbox} agents={agents} now={now} onSelect={select} />;
-  const teamCard = (
-    <AgentList agents={agents} selectedId={selectedId} now={now} onSelect={select} />
-  );
-  const quotaCard = <QuotaCard quotas={quotas} now={now} />;
-  const hostCard = <HostCard host={state?.snapshot?.host ?? null} />;
-  const widgets = (
-    <div className="widgets">
-      {quotaCard}
-      {hostCard}
-    </div>
-  );
-  const feedCard = <Feed events={state?.feed ?? []} now={now} onSelect={select} />;
+  const teamCard = <TeamList agents={agents} selectedId={selectedId} onSelect={select} />;
+  // The phone tab and the laptop panel show the same «Сводка» blocks in the same order.
+  const summary = <Summary state={state} now={now} onSelect={select} />;
   const drawer =
     selected &&
     (narrow ? (
@@ -220,14 +209,7 @@ export function App() {
         <main className="phone">
           {scene}
           {tab === 'team' && <div className="phone__page">{teamCard}</div>}
-          {tab === 'summary' && (
-            <div className="phone__page">
-              {inboxCard}
-              {quotaCard}
-              {feedCard}
-              {hostCard}
-            </div>
-          )}
+          {tab === 'summary' && <div className="phone__page">{summary}</div>}
           {drawer}
         </main>
         <nav className="tabs" aria-label={t('tab.nav')}>
@@ -260,10 +242,8 @@ export function App() {
         <div className="panel">
           <div className="panel__scroll">
             {header}
-            {inboxCard}
+            {summary}
             {teamCard}
-            {widgets}
-            {feedCard}
           </div>
           {drawer}
         </div>
